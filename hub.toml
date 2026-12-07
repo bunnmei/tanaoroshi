@@ -1,0 +1,49 @@
+# 製品の構成（正）
+[project]
+name   = "parts_management"
+title  = "Tanaoroshi（電子パーツ在庫管理 / Phomemo Q30 で QR ラベル / スマホで在庫 ±）"
+status = "active"            # research | active | paused | done
+
+[[sw]]
+kind = "desktop"
+path = "."
+
+[[sw]]
+kind = "android"
+path = "android"
+
+# ---- デスクトップ（Tauri）----
+[tasks.dev]
+run = "npm run tauri dev"
+note = "スマホ用サーバも 0.0.0.0:8080 で起動する"
+
+[tasks.build]
+run = "npm run tauri build"
+note = "deb・rpm を作る"
+
+# ---- テスト ----
+[tasks.test]
+run = "cargo test --workspace"
+
+[tasks.test-ui]
+run = "npm test"
+note = "vitest"
+
+[tasks.typecheck]
+run = "npm run typecheck"
+
+# ---- Q30 デバッグ CLI ----
+[tasks.q30]
+run = "cargo run -q -p q30 -- {cmd}"
+ask = ["cmd"]
+note = "例: --arg cmd=scan / info / status / print-test"
+
+# ---- Android ----
+[tasks.android-test]
+run = "./gradlew testDebugUnitTest"
+cwd = "android"
+
+[tasks.android-install]
+run = "./gradlew installDebug"
+cwd = "android"
+note = "USB でつないだスマホにデバッグ版を入れる"

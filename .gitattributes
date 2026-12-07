@@ -1,0 +1,16 @@
+# 改行は LF にそろえる（Windows でも）。.bat / .cmd だけ CRLF
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+# CAD・3D: 差分は読めないので二進扱い。SolidCraft は textconv で読む（docs/setup.md）
+*.sc   diff=solidcraft
+*.stl  binary
+*.3mf  binary
+*.step -diff
+*.stp  -diff
+*.wrl  -diff
+# 画像・PDF・アーカイブ
+*.png  binary
+*.jpg  binary
+*.pdf  binary
+*.zip  binary

@@ -1,0 +1,14 @@
+[package]
+name = "label"
+version = "0.1.0"
+edition = "2024"
+description = "Q30 用ラベル画像（QR＋文字）を 1bit で作る"
+
+[dependencies]
+phomemo = { path = "../printer" }
+qrcode = { version = "0.14", default-features = false }
+fontdue = "0.9"
+thiserror = "2"
+
+[dev-dependencies]
+rqrr = "0.10"

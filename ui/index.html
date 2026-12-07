@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ja" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <title>Tanaoroshi</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+    <script src="/theme-init.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong class="app"><img src="/icon.svg" alt="" class="logo" />Tanaoroshi</strong>
+      <div class="printer">
+        <span id="printer-dot" class="dot"></span>
+        <span id="printer-text">プリンタ未接続</span>
+        <button id="printer-connect">接続</button>
+        <button id="printer-disconnect" hidden>切断</button>
+      </div>
+      <div class="server">スマホ: <code id="server-url">…</code></div>
+      <button id="sync" class="sync" hidden title="GitHub と同期">同期</button>
+      <button id="open-settings" title="設定">設定</button>
+    </header>
+
+    <main>
+      <section class="list-pane">
+        <div class="toolbar">
+          <input id="search" type="search" placeholder="検索（名前・値・場所・#ID）" />
+          <label class="check"><input id="show-archived" type="checkbox" /> アーカイブも</label>
+          <button id="new-part" class="primary">＋ 新規</button>
+        </div>
+        <div class="table-wrap">
+          <table id="parts">
+            <thead>
+              <tr>
+                <th><input id="select-all" type="checkbox" title="すべて選択" /></th>
+                <th>#</th>
+                <th>分類</th>
+                <th>名前</th>
+                <th>値</th>
+                <th>パッケージ</th>
+                <th>場所</th>
+                <th class="n">数</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="toolbar bottom">
+          <span id="count"></span>
+          <button id="print-selected" disabled>選択を印刷</button>
+        </div>
+      </section>
+
+      <section class="detail-pane" id="detail">
+        <p class="empty">左の一覧から選ぶか、「＋ 新規」で登録します。</p>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" hidden></div>
+
+    <dialog id="settings">
+      <form method="dialog" id="settings-form">
+        <h3>設定</h3>
+        <label>表示
+          <select name="theme">
+            <option value="system">システムに合わせる</option>
+            <option value="light">ライト</option>
+            <option value="dark">ダーク</option>
+          </select>
+        </label>
+        <label>QR に入れる URL の頭<input name="base_url" /></label>
+        <p class="hint">この PC の LAN の IP: <code id="lan-ip"></code>。IP が変わると貼ったラベルが開けなくなるので、ルーターで IP を固定してください。</p>
+        <label>ラベルのサイズ
+          <select name="label_size">
+            <option value="12x30">12 × 30 mm</option>
+            <option value="12x40">12 × 40 mm</option>
+          </select>
+        </label>
+        <label>スマホ用サーバのポート（再起動で反映）<input name="port" type="number" min="1024" max="65535" /></label>
+        <label>プリンタの MAC（空なら自動で探す）<input name="printer_addr" placeholder="例 AA:BB:CC:DD:EE:FF" /></label>
+        <label>同期先の git リポジトリ（空なら同期しない）<input name="sync_url" placeholder="例 git@github.com:you/tanaoroshi-data.git" /></label>
+        <p class="hint">非公開のリポジトリを 1 つ作って URL を入れると、起動時・終了時・「同期」ボタンで在庫データを送受信します。認証はこの PC の git の設定（SSH 鍵や <code>gh auth setup-git</code>）を使います。データの場所: <code id="data-dir"></code></p>
+        <div class="actions">
+          <button value="cancel" formnovalidate>やめる</button>
+          <button value="save" class="primary">保存</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="conflict">
+      <form method="dialog">
+        <h3>どちらのデータを残しますか？</h3>
+        <p>この PC とリポジトリの両方で在庫が変わっています。自動では混ぜません。</p>
+        <ul>
+          <li>この PC: <b id="conflict-local"></b> 件</li>
+          <li>リポジトリ（ほかの PC）: <b id="conflict-remote"></b> 件</li>
+        </ul>
+        <p class="hint">残さなかった方も消えません。リポジトリの履歴と、この PC のバックアップ（データの場所の backups/）に残ります。</p>
+        <div class="actions">
+          <button value="later" formnovalidate>あとで</button>
+          <button value="remote">リポジトリを残す</button>
+          <button value="local" class="primary">この PC を残す</button>
+        </div>
+      </form>
+    </dialog>
+
+    <datalist id="dl-package"></datalist>
+    <datalist id="dl-location"></datalist>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

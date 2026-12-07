@@ -1,0 +1,19 @@
+node_modules
+dist
+/target
+/src-tauri/gen
+*.log
+.DS_Store
+*.db
+*.btsnoop
+*.log.gz
+
+# ===== 自分で追加 =====
+# wb 用のローカル記録（docs/ は GitHub Pages なので公開しない）
+docs/status.md
+docs/decisions.md
+docs/wb-cli.md
+docs/research/
+docs/bench/
+inbox/
+_archive/

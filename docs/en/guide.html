@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guide — Tanaoroshi</title>
+  <meta name="description" content="Installing Tanaoroshi, preparing the Phomemo Q30, registering parts, printing labels and adjusting stock from your phone.">
+  <link rel="icon" href="../img/icon.svg">
+  <link rel="alternate" hreflang="ja" href="../ja/guide.html">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="brand" href="./"><img src="../img/icon.svg" alt="">Tanaoroshi</a>
+      <nav class="nav">
+        <a href="./">Home</a>
+        <a href="guide.html" aria-current="page">Guide</a>
+      </nav>
+      <a class="lang-switch" href="../ja/guide.html" hreflang="ja" lang="ja" data-set-lang="ja"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.92 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.99 7.99 0 0 1 5.08 16zm2.95-8H5.08a7.99 7.99 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"/></svg>日本語</a>
+    </div>
+  </header>
+
+  <main>
+    <h1 class="page-title">Guide</h1>
+    <p class="page-meta">Tanaoroshi / Linux + Phomemo Q30</p>
+
+    <div class="summary">
+      <p><strong>Register → print and stick the label → scan and ±.</strong> Changes made on the phone show up on the PC right away.</p>
+    </div>
+
+    <nav class="toc" aria-label="Contents">
+      <div class="toc__title">On this page</div>
+      <ol>
+        <li><a href="#install">Install</a></li>
+        <li><a href="#printer">Prepare the printer</a></li>
+        <li><a href="#register">Register parts</a></li>
+        <li><a href="#print">Print labels</a></li>
+        <li><a href="#phone">Adjust stock from your phone</a></li>
+        <li><a href="#android">Android app</a></li>
+        <li><a href="#sync">Sync with another PC</a></li>
+        <li><a href="#settings">Settings</a></li>
+        <li><a href="#trouble">Troubleshooting</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="install">1. Install</h2>
+    <p>Download the file for your distribution from <a href="https://github.com/bunnmei/tanaoroshi/releases/latest">GitHub Releases</a>. A Japanese-capable font (Noto Sans CJK) and BlueZ are installed as dependencies.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Distribution</th><th>File</th><th>Install</th></tr></thead>
+        <tbody>
+          <tr><td>Debian / Ubuntu</td><td><code>*_amd64.deb</code></td><td><code>sudo apt install ./FILE.deb</code></td></tr>
+          <tr><td>Fedora / openSUSE</td><td><code>*.x86_64.rpm</code></td><td><code>sudo dnf install ./FILE.rpm</code></td></tr>
+          <tr><td>Android 9+ (optional)</td><td><code>Tanaoroshi-*.apk</code></td><td>Download on the phone and open it (allow “unknown apps”)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Windows and macOS are not supported: the app talks to Linux's BlueZ directly.</p>
+
+    <h2 id="printer">2. Prepare the printer</h2>
+    <ol class="steps">
+      <li><strong>Power it from a PD hub or its battery</strong>When the Q30 is powered from a PC USB port, it can't draw enough current and dark areas such as QR codes print faint. Use a self-powered USB PD hub, or charge it and print with the cable unplugged.</li>
+      <li><strong>Disconnect the official phone app</strong>Bluetooth LE allows only one connection. While the official app is connected, the PC can't find the printer.</li>
+      <li><strong>Press “接続” (Connect)</strong>The app finds a nearby Q30 and connects (about 10 seconds), then shows the battery level. It remembers the printer and reconnects automatically when you print.</li>
+    </ol>
+    <div class="callout">
+      <span class="callout__title">Paper-out detection</span>
+      <p>When the roll is removed, the printer notifies the app and “用紙なし” (no paper) is shown in red. The Q30 has no cover sensor.</p>
+    </div>
+
+    <h2 id="register">3. Register parts</h2>
+    <p>Use “＋ 新規” (New). One bag = one part = one label keeps things simple.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Field</th><th>How to fill it</th></tr></thead>
+        <tbody>
+          <tr><td>Name</td><td>Required. Printed large on the first line (e.g. <code>Resistor</code>, <code>NE555</code>, <code>Bolt</code>)</td></tr>
+          <tr><td>Category</td><td>Pick one from the table below</td></tr>
+          <tr><td>Value</td><td>Use KiCad style so it matches your BOMs (e.g. <code>10k</code>, <code>100n</code>)</td></tr>
+          <tr><td>Package</td><td>e.g. <code>0603</code>, <code>SOT-23</code>, <code>DIP-8</code>. SMD vs THT is implied by the package, so there is no separate field</td></tr>
+          <tr><td>Location</td><td>e.g. <code>Box A-3</code>. Printed on the 4th line with the ID</td></tr>
+          <tr><td>Qty / Min qty</td><td>The count turns red below the minimum (0 = no check)</td></tr>
+          <tr><td>Datasheet URL / Notes</td><td>Shown on the phone page</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Picking a category shows examples in the value and package fields.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Category</th><th>Contents</th><th>Value / package examples</th></tr></thead>
+        <tbody>
+          <tr><td><code>R</code></td><td>Resistors</td><td><code>10k</code> / <code>0603</code></td></tr>
+          <tr><td><code>C</code></td><td>Capacitors</td><td><code>100n</code> / <code>0603</code></td></tr>
+          <tr><td><code>L</code></td><td>Inductors, ferrites</td><td><code>10u</code> / <code>0805</code></td></tr>
+          <tr><td><code>D</code></td><td>Diodes, LEDs</td><td><code>1N4148</code> / <code>SOD-123</code></td></tr>
+          <tr><td><code>Q</code></td><td>Transistors, FETs</td><td><code>2N7002</code> / <code>SOT-23</code></td></tr>
+          <tr><td><code>U</code></td><td>ICs</td><td><code>NE555</code> / <code>SOIC-8</code></td></tr>
+          <tr><td><code>J</code></td><td>Connectors, pin headers</td><td><code>1x4 2.54mm</code> / <code>THT</code></td></tr>
+          <tr><td><code>SW</code></td><td>Switches</td><td><code>tactile 6x6</code> / <code>THT</code></td></tr>
+          <tr><td><code>Y</code></td><td>Crystals, oscillators</td><td><code>8MHz</code> / <code>HC-49</code></td></tr>
+          <tr><td><code>F</code></td><td>Fuses</td><td><code>500mA</code> / <code>1206</code></td></tr>
+          <tr><td><code>K</code></td><td>Relays</td><td><code>5V 1c</code> / <code>THT</code></td></tr>
+          <tr><td><code>M</code></td><td>Modules</td><td><code>ESP32-C3</code> / <code>board</code></td></tr>
+          <tr><td><code>H</code></td><td>Hardware (bolts, nuts, inserts, bearings)</td><td><code>M3×8</code> / <code>pan head stainless</code></td></tr>
+          <tr><td><code>W</code></td><td>Wire, cables</td><td><code>AWG26 red</code> / <code>spool</code></td></tr>
+          <tr><td><code>X</code></td><td>Consumables (solder, heat shrink…)</td><td><code>solder φ0.8</code> / <code>100g</code></td></tr>
+          <tr><td><code>FIL</code></td><td>3D printer filament</td><td><code>PLA black</code> / <code>1.75mm 1kg</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout">
+      <span class="callout__title">Count wire and filament in spools</span>
+      <p>Don't measure length or weight — count spools or bags. When one runs out, −1 to 0. With a minimum of 1, it turns red as a reminder to buy more.</p>
+    </div>
+    <p>“アーカイブ” (Archive) hides a part from the list without deleting it. Tick “アーカイブも” to show archived parts.</p>
+
+    <h2 id="print">4. Print labels</h2>
+    <ol class="steps">
+      <li><strong>Set the label size</strong>In “設定” (Settings), choose the label you loaded: 12×30 mm or 12×40 mm.</li>
+      <li><strong>Check the preview</strong>Selecting a part shows exactly what will print: up to 4 lines (name / value / package / ID and location). Lines that don't fit end with “…”.</li>
+      <li><strong>Press “ラベルを印刷” (Print label)</strong>You can set the number of copies. Tick several parts in the list and press “選択を印刷” to print them all. A 12×30 mm label takes about 4 seconds.</li>
+    </ol>
+    <p>The QR code contains <code>HTTP://&lt;PC IP&gt;:8080/P/&lt;ID&gt;</code>, upper-cased so it fits in 12 mm.</p>
+
+    <h2 id="phone">5. Adjust stock from your phone</h2>
+    <ol class="steps">
+      <li><strong>Join the same Wi-Fi as the PC</strong>The phone page URL (e.g. <code>http://192.168.0.10:8080/</code>) is shown at the top of the app.</li>
+      <li><strong>Scan the QR code with the camera</strong>Open the link to see the part.</li>
+      <li><strong>Use the buttons</strong><code>−10</code> <code>−1</code> <code>+1</code> <code>+10</code>, or enter a number and reason and press “使う” (use) / “補充” (restock). The PC updates immediately and the log says “スマホ” (phone).</li>
+    </ol>
+    <div class="callout callout--warn">
+      <span class="callout__title">Give the PC a fixed IP address</span>
+      <p>The QR code contains the PC's IP address. If it changes, the labels you've stuck on stop working. Reserve the PC's address in your router's DHCP settings.</p>
+    </div>
+
+    <h2 id="android">6. Android app</h2>
+    <p>Does the same as the phone page, but with a built-in camera so you can scan label after label. Parts are registered and edited on the PC; the Android app only <strong>searches, scans labels and adjusts stock</strong>. The data lives on the PC, so it works <strong>only while the PC app is running</strong>.</p>
+    <ol class="steps">
+      <li><strong>Enter the PC address</strong>On first launch the settings screen opens. Enter the address shown after “スマホ:” at the top of the PC app (e.g. <code>192.168.0.10:8080</code>) and tap the connect button. Scanning one label also sets it.</li>
+      <li><strong>Allow permissions</strong>Camera, and “Nearby devices” (needed on Android 17+ to reach a PC on the LAN).</li>
+      <li><strong>Scan → ± → scan next</strong>Tap the QR button at the top right, scan a label, adjust with <code>−1</code> <code>+1</code> etc., then “scan the next label”.</li>
+    </ol>
+    <div class="callout">
+      <span class="callout__title">Labels keep working when the PC changes</span>
+      <p>The Android app takes only the part number from the QR and asks the PC you configured. Even if the PC's IP changes or you move to another PC, you don't need to reprint labels (the phone's standard camera still uses the original IP).</p>
+    </div>
+
+    <h2 id="sync">7. Sync with another PC</h2>
+    <p>Keep your stock in a git repository (e.g. on GitHub) to use the same data on another PC. It is stored as text (<code>parts.json</code> and <code>stock_log.json</code>), so you can read the diffs on GitHub.</p>
+    <ol class="steps">
+      <li><strong>Create a private repository</strong>e.g. <code>tanaoroshi-data</code> (it can stay empty).</li>
+      <li><strong>Let git on the PC push to it</strong>Add an SSH key to GitHub, or run <code>gh auth login</code> and then <code>gh auth setup-git</code>. The app never asks for a password, so make sure you can push from a terminal.</li>
+      <li><strong>Enter the URL in settings</strong>Put <code>git@github.com:you/tanaoroshi-data.git</code> (or similar) into the sync repository field and save; the first sync runs right away.</li>
+      <li><strong>On another PC</strong>Install the app from Releases and set the same URL. The data is pulled in.</li>
+    </ol>
+    <p>Syncing happens <strong>at startup, when you close the app, and with the sync button</strong>. Changes that couldn't be sent while offline stay on the PC and are sent next time.</p>
+    <div class="callout callout--warn">
+      <span class="callout__title">When both PCs changed</span>
+      <p>Nothing is merged automatically: you choose “keep this PC” or “keep the repository”. The other side is not lost — it stays in the repository history and in this PC's backups (<code>backups/</code> in the data folder). Closing the app when you're done (which syncs) avoids conflicts.</p>
+    </div>
+
+    <h2 id="settings">8. Settings</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Item</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td>表示 (Theme)</td><td>System / Light / Dark</td></tr>
+          <tr><td>QR URL prefix</td><td>Default <code>http://&lt;current LAN IP&gt;:8080</code></td></tr>
+          <tr><td>Label size</td><td>12×30 mm / 12×40 mm</td></tr>
+          <tr><td>Phone server port</td><td>Default 8080. Restart the app after changing it</td></tr>
+          <tr><td>Printer MAC</td><td>Empty = find a nearby Phomemo. Filled in automatically after the first connection</td></tr>
+          <tr><td>Sync git repository</td><td>Empty = no sync. See <a href="#sync">Sync with another PC</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="trouble">9. Troubleshooting</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Problem</th><th>What to do</th></tr></thead>
+        <tbody>
+          <tr><td>“プリンタが見つかりません” (printer not found)</td><td>Check it is on and that the official phone app isn't connected. It powers off by itself after a while</td></tr>
+          <tr><td>QR codes or dark areas print faint</td><td>This happens when powered from a PC USB port. Use a self-powered USB PD hub or the battery. The Q30 has no density setting</td></tr>
+          <tr><td>The phone page doesn't open</td><td>Check the Wi-Fi, that the app is running and that the PC's IP hasn't changed. Make sure 8080/tcp is open in the firewall (it is by default on Fedora Workstation)</td></tr>
+          <tr><td>The URL at the top says it can't start</td><td>Another program uses the port. Change it in Settings and restart the app</td></tr>
+          <tr><td>The Android app can't reach the PC</td><td>Check that the PC app is running, that you're on the same Wi-Fi and that the address is right. On Android 17+ the “Nearby devices” permission is also required</td></tr>
+          <tr><td>Sync fails with “git … failed”</td><td>Check that you can <code>git clone</code> the same repository in a terminal. If not, set up an SSH key or <code>gh auth setup-git</code></td></tr>
+          <tr><td>Text is cut off with “…”</td><td>12×30 mm fits fewer characters per line. Shorten the text or use 12×40 mm labels</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Stock data is stored in <code>~/.local/share/io.github.bunnmei.tanaoroshi/parts.db</code> (SQLite). To back up, close the app and copy that file (with sync enabled, the repository keeps the history too).</p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <span class="copyright">© 2026 bunnmei</span>
+      <a href="./">Home</a>
+      <a href="https://github.com/bunnmei/tanaoroshi">GitHub</a>
+    </div>
+  </footer>
+</body>
+</html>

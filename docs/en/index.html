@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tanaoroshi — QR labels on your parts bags, stock ± from your phone</title>
+  <meta name="description" content="A Linux desktop app that prints QR labels on a Phomemo Q30 for your electronic parts bags. Scan with your phone's camera to see the part and adjust its stock.">
+  <link rel="icon" href="../img/icon.svg">
+  <link rel="alternate" hreflang="ja" href="../ja/">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="brand" href="./"><img src="../img/icon.svg" alt="">Tanaoroshi</a>
+      <nav class="nav">
+        <a href="./" aria-current="page">Home</a>
+        <a href="guide.html">Guide</a>
+      </nav>
+      <a class="lang-switch" href="../ja/" hreflang="ja" lang="ja" data-set-lang="ja"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.92 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.99 7.99 0 0 1 5.08 16zm2.95-8H5.08a7.99 7.99 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"/></svg>日本語</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <img class="hero__icon" src="../img/icon.svg" alt="">
+      <h1>A QR code on every parts bag.<br>Stock ± from your phone.</h1>
+      <p>Print QR labels on a Phomemo Q30 and stick them on your anti-static bags or boxes.<br>Scan one with your phone's camera to open the part and add or take stock.</p>
+      <div class="actions">
+        <a class="btn" href="https://github.com/bunnmei/tanaoroshi/releases/latest">Download</a>
+        <a class="btn btn--tonal" href="guide.html">Read the guide</a>
+        <a class="btn btn--tonal" href="https://github.com/bunnmei/tanaoroshi">GitHub</a>
+      </div>
+    </section>
+
+    <p><img src="../img/label-example.png" alt="Sample 12×30 mm labels: a QR code on the left; name, value, package, ID and location on the right" width="504"></p>
+
+    <h2>Features</h2>
+    <div class="cards">
+      <div class="card">
+        <h3>Print straight to the Q30</h3>
+        <p>Connects over Bluetooth LE and prints a QR code plus up to 4 lines of text on 12×30 / 12×40 mm labels. Select several parts in the list to print them in one go.</p>
+      </div>
+      <div class="card">
+        <h3>No phone app needed</h3>
+        <p>The desktop app serves a small page on your home LAN. Scan the QR code with the standard camera to open the part and its stock buttons.</p>
+      </div>
+      <div class="card">
+        <h3>Schematic-style categories</h3>
+        <p>R, C, L, D, Q, U and other reference designators, plus hardware, wire, consumables and 3D printer filament. Search by name, value, location or <code>#ID</code>.</p>
+      </div>
+      <div class="card">
+        <h3>History and minimum stock</h3>
+        <p>Every change, from the PC or the phone, is logged. Set a minimum and the count turns red when you run low.</p>
+      </div>
+      <div class="card">
+        <h3>Android app (optional)</h3>
+        <p>Scan label after label with the in-app camera and adjust stock on the spot. Only the part number is read from the QR, so labels keep working even if the PC's IP changes.</p>
+      </div>
+      <div class="card">
+        <h3>Sync between PCs via GitHub</h3>
+        <p>Keep your stock as JSON in your own private repository, synced at startup and exit. On another PC, install the app and set the URL — same data.</p>
+      </div>
+    </div>
+
+    <h2>Requirements</h2>
+    <div class="table-wrap">
+      <table>
+        <tbody>
+          <tr><th>PC</th><td>Linux (x86_64) such as Fedora, Debian or Ubuntu, with Bluetooth LE (BlueZ)</td></tr>
+          <tr><th>Printer</th><td>Phomemo Q30 (tested). D30 / D35 / Q30S of the same family are untested</td></tr>
+          <tr><th>Labels</th><td>12×30 mm / 12×40 mm, gap labels</td></tr>
+          <tr><th>Phone</th><td>Any phone that can scan QR codes, on the same Wi-Fi (LAN) as the PC. The Android app needs Android 9+</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Get the <code>.deb</code> / <code>.rpm</code> / Android <code>.apk</code> from <a href="https://github.com/bunnmei/tanaoroshi/releases/latest">GitHub Releases</a>. See the <a href="guide.html">guide</a> for installation and setup.</p>
+
+    <div class="callout">
+      <span class="callout__title">Your data stays at home</span>
+      <p>Stock data lives in an SQLite file on your PC. The phone page is served only on your home LAN — no account. Only if you turn on sync is the data sent, to a git repository you own.</p>
+    </div>
+    <div class="callout callout--warn">
+      <span class="callout__title">There is no password</span>
+      <p>Anyone on the same LAN can change your stock. Don't run it on untrusted networks such as cafés or offices.</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <span class="copyright">© 2026 bunnmei</span>
+      <a href="guide.html">Guide</a>
+      <a href="https://github.com/bunnmei/tanaoroshi">GitHub</a>
+    </div>
+  </footer>
+</body>
+</html>

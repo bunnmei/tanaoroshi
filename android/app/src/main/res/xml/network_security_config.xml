@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PC のアプリは LAN 内で http（暗号化なし）で待っている。IP は家ごとに違うので全体で許可する -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

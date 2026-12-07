@@ -1,0 +1,120 @@
+# Tanaoroshi
+
+家にある電子パーツの在庫管理（Tauri v2 + Rust + TypeScript、Linux 専用）。
+パーツごとに Phomemo Q30 で QR ラベルを印刷して袋に貼り、スマホの標準カメラで読むと、パーツのページが開いて在庫を ± できます（PC アプリが LAN にスマホ用のページを出す）。
+
+使い方: https://bunnmei.github.io/tanaoroshi/
+
+- Q30 に Bluetooth LE で直接印刷（12×30 / 12×40 mm、QR ＋文字 4 行、まとめ印刷）
+- スマホにアプリ不要。QR の URL を開くと `−1` `+1`「使う」「補充」で在庫を変更、PC の画面にすぐ反映
+- 分類は回路図の記号（R C L D Q U J SW Y F K M）＋ H 機構部品 / W 電線 / X 消耗品 / FIL フィラメント
+- 増減の記録、最低数量を下回ると赤表示、アーカイブ（消さずに隠す）、ライト / ダーク
+- Android アプリ（任意）：アプリ内のカメラでラベルを続けて読み、検索・在庫 ±（登録は PC）。QR からは ID だけ使うので PC の IP が変わっても使える
+- 別の PC と同期：在庫を自分の git リポジトリ（GitHub の非公開リポジトリなど）に JSON で置き、起動時・終了時・ボタンで同期
+
+## 構成
+
+```
+core/printer/   Q30（D30 系）のプロトコルと BLE（bluer / BlueZ）
+core/label/     ラベル画像（QR ＋文字）を 1bit で作る
+core/inventory/ 在庫 DB（SQLite）
+core/web/       スマホ用のページと API（axum、0.0.0.0:8080）
+core/sync/      git リポジトリとの同期（parts.json / stock_log.json）
+src-tauri/      デスクトップアプリ（上をまとめる）
+ui/             画面（フレームワークなしの TypeScript）
+tools/q30/      Q30 のデバッグ CLI
+android/        Android アプリ（Kotlin / Compose / CameraX / ML Kit）
+docs/           GitHub Pages
+```
+
+## 開発
+
+前提: Node.js 20.19+ / 22.12+、Rust、[Tauri の前提パッケージ](https://v2.tauri.app/start/prerequisites/)（`webkit2gtk4.1-devel` など）、`dbus-devel`、日本語フォント（Fedora: `google-noto-sans-cjk-fonts` / Debian・Ubuntu: `fonts-noto-cjk`）
+
+```sh
+npm install
+npm run tauri dev     # 開発（スマホ用サーバも 0.0.0.0:8080 で起動）
+npm run tauri build   # deb / rpm を作る
+cargo test --workspace
+npm test              # UI の小さな関数（vitest）
+```
+
+### Android
+
+JDK 25（Android Studio 同梱の JBR でよい）と Android SDK 37。
+
+```sh
+cd android
+./gradlew testDebugUnitTest   # 単体テスト
+./gradlew installDebug        # USB でつないだスマホに入れる（ID は .debug 付き）
+```
+
+使う API は PC の `/api/info`・`/api/parts?q=`・`/api/parts/{id}`・`POST /api/parts/{id}/adjust`。Android 17（targetSdk 37）では LAN の PC につなぐのに `ACCESS_LOCAL_NETWORK` の実行時の許可が要る（無いと接続がタイムアウトする）。
+
+### 同期のしくみ
+
+`core/sync` は PC に入っている `git` コマンドを使います（認証も PC の設定まかせ。パスワードの入力待ちにはしない）。
+
+- 手元の作業用クローンは `~/.local/share/io.github.bunnmei.tanaoroshi/sync/` に、URL ごとに作る
+- 片方だけ変わっていれば送る／受け取る。受け取る前に DB を `backups/parts-日時.db` に残す
+- 両方で変わっていれば画面で選ぶ。「この PC を残す」は相手の最新の上に新しいコミットを重ねる（force push しない）
+
+### Q30 のデバッグ CLI
+
+アプリを使わずにプリンタを直接操作できます。プロトコルを調べたときに使ったものです。
+
+```sh
+cargo run -p q30 -- scan                    # 近くの BLE 機器（Phomemo に ★）
+cargo run -p q30 -- info                    # FW・電池・シリアル・用紙など
+cargo run -p q30 -- listen --poll           # 用紙の有無の変化を見る
+cargo run -p q30 -- print-test arrow        # 向き・寸法の確認用の柄
+cargo run -p q30 -- print-label --label 12x30 --id 1 --line 抵抗 --line 10k --preview out.png
+cargo run -p q30 -- -v raw "1f 11 08"       # 生のコマンドを送る（-v で送受信を表示）
+```
+
+わかっている Q30 の動作:
+
+- GATT はサービス `0xFF00`、書き込み `0xFF02`、通知 `0xFF03`。LE の広告は `0xAF30`
+- Classic（SPP）でも見えるため、BlueZ が BR/EDR で接続しに行き「No more profiles to connect to」になることがある → スキャンを LE だけにし、失敗したら BlueZ のキャッシュを消して LE でつなぎ直す（`core/printer/src/ble.rs`）
+- 印刷は `1B 40 1D 76 30 00 wL wH hL hH` ＋ 1bit ラスタ（幅 96 ドット、90° 時計回りに回す）＋ `1B 64 00`
+- 問い合わせ `1F 11 xx` → 通知 `1A <type> <value>`。用紙の有無は変わると自分から通知してくる。カバーのセンサーはない
+- 濃度のコマンドは効かない。薄いときは給電を見直す（PC の USB では電流が足りない）
+
+## リリースの手順
+
+`v1.2.3` のようなタグを push すると、GitHub Actions（`.github/workflows/release.yml`）が Linux 向け（deb / rpm）と Android（APK）をビルドし、GitHub Release の**下書き**に添付します。main への push と PR では `.github/workflows/ci.yml` がテストを回します。
+
+Android の APK は、リポジトリの Secrets に署名鍵（`ANDROID_KEYSTORE_BASE64`・`ANDROID_KEYSTORE_PASSWORD`・`ANDROID_KEY_ALIAS`・`ANDROID_KEY_PASSWORD`）を登録したときだけ作ります（署名が毎回変わると上書きインストールできないため）。
+
+### 1. バージョンを上げる
+
+```sh
+python3 scripts/bump_version.py v1.2.3
+```
+
+| ファイル | 書き換える場所 | 備考 |
+| --- | --- | --- |
+| `src-tauri/tauri.conf.json` | `"version"` | **タグと一致しないと Actions がエラーで止まる** |
+| `src-tauri/Cargo.toml` | `[package]` の `version` | |
+| `Cargo.lock` | `tanaoroshi` の `version` | workspace のルートにある |
+| `package.json` | `"version"` | |
+| `package-lock.json` | 先頭と `packages[""]` の `"version"` | |
+| `android/app/build.gradle.kts` | `versionName` の既定値・`versionCode` | `versionCode` は 1 増やす。CI ではタグ名が versionName になる |
+
+### 2. コミットしてタグを付ける
+
+```sh
+git add -A
+git commit -m "v1.2.3"
+git push origin main
+git tag v1.2.3
+git push origin v1.2.3
+```
+
+### 3. 公開する
+
+Actions が終わったら、GitHub の Releases に下書きができています。内容を確かめて「Publish release」を押します。
+
+## ライセンス
+
+[0BSD](LICENSE)

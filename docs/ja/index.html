@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tanaoroshi — 電子パーツの袋に QR を貼って、スマホで在庫を ±</title>
+  <meta name="description" content="Phomemo Q30 で QR ラベルを印刷して電子パーツの袋に貼り、スマホの標準カメラで読むと在庫を増減できる Linux 用デスクトップアプリ。">
+  <link rel="icon" href="../img/icon.svg">
+  <link rel="alternate" hreflang="en" href="../en/">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="brand" href="./"><img src="../img/icon.svg" alt="">Tanaoroshi</a>
+      <nav class="nav">
+        <a href="./" aria-current="page">ホーム</a>
+        <a href="guide.html">使い方</a>
+      </nav>
+      <a class="lang-switch" href="../en/" hreflang="en" lang="en" data-set-lang="en"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.92 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.99 7.99 0 0 1 5.08 16zm2.95-8H5.08a7.99 7.99 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"/></svg>English</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <img class="hero__icon" src="../img/icon.svg" alt="">
+      <h1>パーツの袋に QR を。<br>スマホで在庫を ±。</h1>
+      <p>Phomemo Q30 で QR ラベルを印刷して、静電防止袋や箱に貼るだけ。<br>スマホの標準カメラで読むと、そのパーツのページが開いて在庫を増やしたり減らしたりできます。</p>
+      <div class="actions">
+        <a class="btn" href="https://github.com/bunnmei/tanaoroshi/releases/latest">ダウンロード</a>
+        <a class="btn btn--tonal" href="guide.html">使い方を見る</a>
+        <a class="btn btn--tonal" href="https://github.com/bunnmei/tanaoroshi">GitHub</a>
+      </div>
+    </section>
+
+    <p><img src="../img/label-example.png" alt="12×30mm のラベルの見本。左に QR、右に名前・値・パッケージ・ID と保管場所" width="504"></p>
+
+    <h2>特徴</h2>
+    <div class="cards">
+      <div class="card">
+        <h3>PC から Q30 に直接印刷</h3>
+        <p>Bluetooth LE でつながり、12×30 / 12×40 mm のラベルに QR と 4 行の文字を印刷します。一覧で選んだパーツをまとめて印刷することもできます。</p>
+      </div>
+      <div class="card">
+        <h3>スマホにアプリは不要</h3>
+        <p>PC アプリが家の LAN にスマホ用のページを出します。標準カメラで QR を読むだけで、パーツの情報と在庫のボタンが開きます。</p>
+      </div>
+      <div class="card">
+        <h3>回路図の記号で分類</h3>
+        <p>R・C・L・D・Q・U など回路図の記号に、機構部品・電線・消耗品・フィラメントを加えた分類。名前・値・場所・<code>#ID</code> で検索できます。</p>
+      </div>
+      <div class="card">
+        <h3>記録と最低数量</h3>
+        <p>PC からでもスマホからでも、増減はすべて記録に残ります。最低数量を決めておくと、下回ったときに赤で表示されます。</p>
+      </div>
+      <div class="card">
+        <h3>Android アプリ（任意）</h3>
+        <p>アプリの中のカメラでラベルを続けて読み、その場で ±。QR からは番号だけ使うので、PC の IP が変わってもラベルはそのまま使えます。</p>
+      </div>
+      <div class="card">
+        <h3>GitHub で別の PC と同期</h3>
+        <p>在庫を自分の非公開リポジトリに JSON で置き、起動時・終了時に同期。別の PC でもアプリを入れて URL を設定するだけで同じデータを使えます。</p>
+      </div>
+    </div>
+
+    <h2>動作環境</h2>
+    <div class="table-wrap">
+      <table>
+        <tbody>
+          <tr><th>PC</th><td>Linux（x86_64）。Fedora / Debian / Ubuntu など。Bluetooth LE が使えること（BlueZ）</td></tr>
+          <tr><th>プリンタ</th><td>Phomemo Q30（実機で確認）。同じ系列の D30 / D35 / Q30S は未確認</td></tr>
+          <tr><th>ラベル</th><td>12×30 mm / 12×40 mm（ギャップ付き）</td></tr>
+          <tr><th>スマホ</th><td>QR を読めるカメラとブラウザ。PC と同じ Wi-Fi（LAN）につながっていること。Android アプリは Android 9 以降</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>ファイルは <a href="https://github.com/bunnmei/tanaoroshi/releases/latest">GitHub の Releases</a> にあります（<code>.deb</code> / <code>.rpm</code> / Android の <code>.apk</code>）。インストールと準備は<a href="guide.html">使い方</a>を見てください。</p>
+
+    <div class="callout">
+      <span class="callout__title">データは家の中だけ</span>
+      <p>在庫のデータは PC の中の SQLite ファイルに保存されます。スマホ用のページは家の LAN の中にだけ出し、アカウント登録もありません。同期を使う場合だけ、自分で用意した git リポジトリにデータを送ります。</p>
+    </div>
+    <div class="callout callout--warn">
+      <span class="callout__title">パスワードはありません</span>
+      <p>同じ LAN にいる人は誰でも在庫を変更できます。カフェや職場など、信頼できないネットワークでは起動しないでください。</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <span class="copyright">© 2026 bunnmei</span>
+      <a href="guide.html">使い方</a>
+      <a href="https://github.com/bunnmei/tanaoroshi">GitHub</a>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>使い方 — Tanaoroshi</title>
+  <meta name="description" content="Tanaoroshi のインストール、Phomemo Q30 の準備、パーツの登録、ラベルの印刷、スマホ・Android アプリでの在庫の増減、GitHub との同期。">
+  <link rel="icon" href="../img/icon.svg">
+  <link rel="alternate" hreflang="en" href="../en/guide.html">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="brand" href="./"><img src="../img/icon.svg" alt="">Tanaoroshi</a>
+      <nav class="nav">
+        <a href="./">ホーム</a>
+        <a href="guide.html" aria-current="page">使い方</a>
+      </nav>
+      <a class="lang-switch" href="../en/guide.html" hreflang="en" lang="en" data-set-lang="en"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95a15.65 15.65 0 0 0-1.38-3.56A8.03 8.03 0 0 1 18.92 8zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2s.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56A7.99 7.99 0 0 1 5.08 16zm2.95-8H5.08a7.99 7.99 0 0 1 4.33-3.56A15.65 15.65 0 0 0 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2s.07-1.35.16-2h4.68c.09.65.16 1.32.16 2s-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95a8.03 8.03 0 0 1-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2s-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"/></svg>English</a>
+    </div>
+  </header>
+
+  <main>
+    <h1 class="page-title">使い方</h1>
+    <p class="page-meta">Tanaoroshi ／ Linux ＋ Phomemo Q30</p>
+
+    <div class="summary">
+      <p><strong>登録する → ラベルを印刷して貼る → スマホで読んで ±。</strong>在庫が変わると、PC の画面にもすぐ反映されます。</p>
+    </div>
+
+    <nav class="toc" aria-label="目次">
+      <div class="toc__title">このページの内容</div>
+      <ol>
+        <li><a href="#install">インストール</a></li>
+        <li><a href="#printer">プリンタの準備</a></li>
+        <li><a href="#register">パーツを登録する</a></li>
+        <li><a href="#print">ラベルを印刷する</a></li>
+        <li><a href="#phone">スマホで在庫を ± する</a></li>
+        <li><a href="#android">Android アプリ</a></li>
+        <li><a href="#sync">別の PC と同期する</a></li>
+        <li><a href="#settings">設定</a></li>
+        <li><a href="#trouble">困ったときは</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="install">1. インストール</h2>
+    <p><a href="https://github.com/bunnmei/tanaoroshi/releases/latest">GitHub の Releases</a> から、使っているディストリに合ったファイルをダウンロードします。日本語フォント（Noto Sans CJK）と BlueZ は依存パッケージとして一緒に入ります。</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ディストリ</th><th>ファイル</th><th>インストール</th></tr></thead>
+        <tbody>
+          <tr><td>Debian / Ubuntu</td><td><code>*_amd64.deb</code></td><td><code>sudo apt install ./ファイル名.deb</code></td></tr>
+          <tr><td>Fedora / openSUSE</td><td><code>*.x86_64.rpm</code></td><td><code>sudo dnf install ./ファイル名.rpm</code></td></tr>
+          <tr><td>Android 9 以降（任意）</td><td><code>Tanaoroshi-*.apk</code></td><td>スマホでダウンロードして開く（「提供元不明のアプリ」を許可）</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Windows と macOS には対応していません（Bluetooth に Linux の BlueZ を直接使っているため）。</p>
+
+    <h2 id="printer">2. プリンタの準備</h2>
+    <ol class="steps">
+      <li><strong>給電は PD 対応の USB ハブかバッテリーで</strong>PC の USB ポートから給電しながら印刷すると、電流が足りず QR など黒の多い部分が薄くなります。PD 対応のセルフパワー USB ハブにつなぐか、充電してからケーブルを外して印刷してください。</li>
+      <li><strong>スマホの公式アプリは切断する</strong>Bluetooth LE で同時につながるのは 1 台だけです。公式アプリがつながっていると、PC からは見つかりません。</li>
+      <li><strong>アプリの「接続」を押す</strong>画面上の「接続」を押すと、近くの Q30 を探してつながります（10 秒ほど）。つながると電池の残量が出ます。一度つないだプリンタは覚えておき、印刷するときに自動でつなぎ直します。</li>
+    </ol>
+    <div class="callout">
+      <span class="callout__title">用紙なしの検知</span>
+      <p>ロールを外すとプリンタから知らせが来て、「用紙なし」と赤で表示されます。Q30 にはカバーの開閉センサーはありません。</p>
+    </div>
+
+    <h2 id="register">3. パーツを登録する</h2>
+    <p>「＋ 新規」から登録します。袋 1 つ＝パーツ 1 件＝ラベル 1 枚、と考えると整理しやすくなります。</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>項目</th><th>書き方</th></tr></thead>
+        <tbody>
+          <tr><td>名前</td><td>必須。ラベルの 1 行目に大きく出ます（例: <code>抵抗</code>、<code>NE555</code>、<code>ボルト</code>）</td></tr>
+          <tr><td>分類</td><td>下の表から選びます</td></tr>
+          <tr><td>値</td><td>KiCad の書き方にそろえると、部品表と照らし合わせやすくなります（例: <code>10k</code>、<code>100n</code>）</td></tr>
+          <tr><td>パッケージ</td><td>例: <code>0603</code>、<code>SOT-23</code>、<code>DIP-8</code>。SMD か THT かはパッケージ名でわかるので別の欄はありません</td></tr>
+          <tr><td>保管場所</td><td>例: <code>箱A-3</code>、<code>引出し2</code>。ラベルの 4 行目に ID と一緒に出ます</td></tr>
+          <tr><td>数量・最低数量</td><td>最低数量を下回ると赤で表示されます（0 なら判定しません）</td></tr>
+          <tr><td>データシート URL・メモ</td><td>スマホのページから開けます</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>分類を選ぶと、値とパッケージの欄にその分類の書き方の例が出ます。</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>分類</th><th>中身</th><th>値 / パッケージの例</th></tr></thead>
+        <tbody>
+          <tr><td><code>R</code></td><td>抵抗</td><td><code>10k</code> / <code>0603</code></td></tr>
+          <tr><td><code>C</code></td><td>コンデンサ</td><td><code>100n</code> / <code>0603</code></td></tr>
+          <tr><td><code>L</code></td><td>インダクタ・フェライト</td><td><code>10u</code> / <code>0805</code></td></tr>
+          <tr><td><code>D</code></td><td>ダイオード・LED</td><td><code>1N4148</code> / <code>SOD-123</code></td></tr>
+          <tr><td><code>Q</code></td><td>トランジスタ・FET</td><td><code>2N7002</code> / <code>SOT-23</code></td></tr>
+          <tr><td><code>U</code></td><td>IC</td><td><code>NE555</code> / <code>SOIC-8</code></td></tr>
+          <tr><td><code>J</code></td><td>コネクタ・ピンヘッダ</td><td><code>1x4 2.54mm</code> / <code>THT</code></td></tr>
+          <tr><td><code>SW</code></td><td>スイッチ</td><td><code>タクト 6x6</code> / <code>THT</code></td></tr>
+          <tr><td><code>Y</code></td><td>水晶・発振器</td><td><code>8MHz</code> / <code>HC-49</code></td></tr>
+          <tr><td><code>F</code></td><td>ヒューズ</td><td><code>500mA</code> / <code>1206</code></td></tr>
+          <tr><td><code>K</code></td><td>リレー</td><td><code>5V 1c</code> / <code>THT</code></td></tr>
+          <tr><td><code>M</code></td><td>モジュール</td><td><code>ESP32-C3</code> / <code>ボード</code></td></tr>
+          <tr><td><code>H</code></td><td>機構部品（ボルト・ナット・インサート・ベアリング）</td><td><code>M3×8</code> / <code>なべ ステンレス</code></td></tr>
+          <tr><td><code>W</code></td><td>電線・ケーブル</td><td><code>AWG26 赤</code> / <code>巻</code></td></tr>
+          <tr><td><code>X</code></td><td>消耗品（はんだ・熱収縮など）</td><td><code>はんだ φ0.8</code> / <code>100g</code></td></tr>
+          <tr><td><code>FIL</code></td><td>3D プリンタのフィラメント</td><td><code>PLA 黒</code> / <code>1.75mm 1kg</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout">
+      <span class="callout__title">線材やフィラメントは「巻」で数える</span>
+      <p>残りの長さや重さは測らず、巻や袋の数を数量にします。使い切ったら −1 して 0 に。最低数量を 1 にしておくと、0 になったとき赤になり、買い足しの合図になります。</p>
+    </div>
+    <p>使わなくなったパーツは「アーカイブ」で一覧から隠せます（データは消えません。「アーカイブも」にチェックを入れると表示されます）。</p>
+
+    <h2 id="print">4. ラベルを印刷する</h2>
+    <ol class="steps">
+      <li><strong>ラベルのサイズを合わせる</strong>右上の「設定」で、入れているラベルのサイズ（12×30 mm / 12×40 mm）を選びます。</li>
+      <li><strong>プレビューを確かめる</strong>パーツを選ぶと、右側に印刷される見た目が出ます。文字は最大 4 行（名前 / 値 / パッケージ / ID と場所）で、入りきらない行は末尾が「…」になります。</li>
+      <li><strong>「ラベルを印刷」を押す</strong>枚数も指定できます。一覧でチェックを付けて「選択を印刷」を押すと、まとめて印刷できます。12×30 mm で 1 枚 4 秒ほどです。</li>
+    </ol>
+    <p>QR の中身は <code>HTTP://&lt;PC の IP&gt;:8080/P/&lt;ID&gt;</code> です。12 mm の幅に収めるため、英大文字にして小さくしています。</p>
+
+    <h2 id="phone">5. スマホで在庫を ± する</h2>
+    <ol class="steps">
+      <li><strong>PC と同じ Wi-Fi につなぐ</strong>アプリの画面上に、スマホ用のページの URL（例 <code>http://192.168.0.10:8080/</code>）が出ています。</li>
+      <li><strong>標準カメラで QR を読む</strong>出てきたリンクを開くと、そのパーツのページが開きます。</li>
+      <li><strong>ボタンで増減する</strong><code>−10</code> <code>−1</code> <code>+1</code> <code>+10</code>、または数と理由を入れて「使う」「補充」。PC の画面にもすぐ反映され、記録に「スマホ」と残ります。</li>
+    </ol>
+    <div class="callout callout--warn">
+      <span class="callout__title">PC の IP アドレスを固定してください</span>
+      <p>QR には PC の IP アドレスが入っています。IP が変わると、貼ったラベルからページが開けなくなります。ルーターの設定で PC の IP を固定（DHCP の予約）してください。</p>
+    </div>
+
+    <h2 id="android">6. Android アプリ</h2>
+    <p>ブラウザのページと同じことを、アプリの中のカメラで続けて行えます。パーツの登録・編集は PC で行い、Android では<strong>検索・ラベルの読み取り・在庫の ±</strong> だけを行います。データは PC にあるので、<strong>PC のアプリが起動しているときだけ</strong>使えます。</p>
+    <ol class="steps">
+      <li><strong>PC のアドレスを入れる</strong>初めて開くと設定画面になります。PC の画面上の「スマホ:」のアドレス（例 <code>192.168.0.10:8080</code>）を入れて「つないで保存」。ラベルを 1 枚読むだけでも設定できます。</li>
+      <li><strong>許可する</strong>カメラと「付近のデバイス」（Android 17 以降で LAN の PC につなぐのに必要）を許可します。</li>
+      <li><strong>読む → ± → 次を読む</strong>右上の QR ボタンでラベルを読むと、そのパーツが開きます。<code>−1</code> <code>+1</code> などで増減し、「次のラベルを読む」で続けられます。</li>
+    </ol>
+    <div class="callout">
+      <span class="callout__title">PC が替わってもラベルはそのまま</span>
+      <p>Android アプリは QR からパーツの番号だけを使い、問い合わせ先は設定した PC にします。PC の IP が変わったり別の PC に移ったりしても、ラベルを貼り替える必要はありません（標準カメラで開くときは元の IP のままです）。</p>
+    </div>
+
+    <h2 id="sync">7. 別の PC と同期する</h2>
+    <p>在庫のデータを GitHub などの git リポジトリに置いておくと、別の PC でも同じデータを使えます。中身は <code>parts.json</code> と <code>stock_log.json</code> のテキストなので、GitHub で変更の差分も見られます。</p>
+    <ol class="steps">
+      <li><strong>非公開のリポジトリを作る</strong>例: <code>tanaoroshi-data</code>（空のままで構いません）。</li>
+      <li><strong>PC の git から push できるようにする</strong>SSH 鍵を GitHub に登録するか、<code>gh auth login</code> のあと <code>gh auth setup-git</code> を実行します。アプリはパスワードを聞かないので、ターミナルで push できる状態にしておきます。</li>
+      <li><strong>設定に URL を入れる</strong>「同期先の git リポジトリ」に <code>git@github.com:あなた/tanaoroshi-data.git</code> などを入れて保存すると、すぐに最初の同期をします。</li>
+      <li><strong>別の PC では</strong>Releases からアプリを入れて、同じ URL を設定するだけです。データが取り込まれます。</li>
+    </ol>
+    <p>同期するのは、<strong>起動したとき・閉じるとき・画面上の「同期」ボタン</strong>です。オフラインで送れなかった変更は手元に残り、次の同期で送ります。</p>
+    <div class="callout callout--warn">
+      <span class="callout__title">両方の PC で変えたとき</span>
+      <p>自動では混ぜずに「この PC を残す」「リポジトリを残す」を選ぶ画面が出ます。残さなかった方も、リポジトリの履歴と、この PC のバックアップ（データの場所の <code>backups/</code>）に残ります。2 台を同時に使うときは、使い終わったらアプリを閉じる（同期する）習慣にすると食い違いが起きません。</p>
+    </div>
+
+    <h2 id="settings">8. 設定</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>項目</th><th>内容</th></tr></thead>
+        <tbody>
+          <tr><td>表示</td><td>システムに合わせる / ライト / ダーク</td></tr>
+          <tr><td>QR に入れる URL の頭</td><td>既定は <code>http://&lt;いまの LAN の IP&gt;:8080</code></td></tr>
+          <tr><td>ラベルのサイズ</td><td>12×30 mm / 12×40 mm</td></tr>
+          <tr><td>スマホ用サーバのポート</td><td>既定は 8080。変えたらアプリを起動し直します</td></tr>
+          <tr><td>プリンタの MAC</td><td>空なら近くの Phomemo を探します。一度つなぐと自動で入ります</td></tr>
+          <tr><td>同期先の git リポジトリ</td><td>空なら同期しません。<a href="#sync">別の PC と同期する</a>を参照</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="trouble">9. 困ったときは</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>症状</th><th>対処</th></tr></thead>
+        <tbody>
+          <tr><td>「プリンタが見つかりません」</td><td>電源が入っているか、スマホの公式アプリがつながっていないかを確かめます。しばらく使わないと自動で電源が切れます</td></tr>
+          <tr><td>QR や黒い部分が薄い・かすれる</td><td>PC の USB から給電していると起きます。PD 対応のセルフパワー USB ハブかバッテリーで印刷してください。Q30 には濃度の調整がありません</td></tr>
+          <tr><td>スマホでページが開かない</td><td>PC と同じ Wi-Fi か、アプリが起動しているか、PC の IP が変わっていないかを確かめます。ファイアウォールで 8080/tcp が開いているかも確認します（Fedora Workstation は最初から開いています）</td></tr>
+          <tr><td>画面上の URL が「起動できません」</td><td>ほかのアプリが同じポートを使っています。設定でポートを変えて、アプリを起動し直します</td></tr>
+          <tr><td>Android アプリが「PC につながりません」</td><td>PC のアプリが起動しているか、同じ Wi-Fi か、設定のアドレスが合っているかを確かめます。Android 17 以降は「付近のデバイス」の許可も必要です</td></tr>
+          <tr><td>同期で「git … に失敗しました」</td><td>ターミナルで同じリポジトリを <code>git clone</code> できるか確かめます。できなければ SSH 鍵か <code>gh auth setup-git</code> を設定します</td></tr>
+          <tr><td>文字が「…」で切れる</td><td>12×30 mm は 1 行に入る文字が少なめです。短く書くか、12×40 mm のラベルを使います</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>在庫のデータは <code>~/.local/share/io.github.bunnmei.tanaoroshi/parts.db</code>（SQLite）にあります。バックアップは、アプリを閉じてからこのファイルをコピーします（同期を使っていれば、リポジトリにも履歴が残ります）。</p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="site-footer__inner">
+      <span class="copyright">© 2026 bunnmei</span>
+      <a href="./">ホーム</a>
+      <a href="https://github.com/bunnmei/tanaoroshi">GitHub</a>
+    </div>
+  </footer>
+</body>
+</html>

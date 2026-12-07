@@ -1,0 +1,12 @@
+[workspace]
+resolver = "2"
+members = ["core/printer", "core/label", "core/inventory", "core/web", "core/sync", "tools/q30", "src-tauri"]
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+
+# 依存は開発時も最適化（フォントの読み込み・SQLite が遅くならないように）
+[profile.dev.package."*"]
+opt-level = 2

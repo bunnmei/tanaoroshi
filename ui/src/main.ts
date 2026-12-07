@@ -1,0 +1,542 @@
+import { listen } from "@tauri-apps/api/event";
+import { api, type Category, type Part, type Theme, type PartInput, type PrintProgress, type Settings, type StockLog, type SyncResult } from "./api";
+import { categoryOptions, emptyInput, hintsFor, logLabel, parseDelta, signed, unpackBits } from "./format";
+
+const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) =>
+  root.querySelector(sel) as T;
+
+const state = {
+  parts: [] as Part[],
+  selected: new Set<number>(),
+  current: null as number | null, // 表示中のパーツ（新規は null）
+  settings: null as Settings | null,
+  categories: [] as Category[],
+  printing: false,
+  syncing: false,
+  closing: false, // 閉じる途中の同期で食い違いが出た
+};
+
+// ---------- 共通 ----------
+
+let toastTimer = 0;
+function toast(msg: string, isError = false) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.toggle("error", isError);
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (t.hidden = true), isError ? 6000 : 2500);
+}
+
+async function run<T>(f: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await f();
+  } catch (e) {
+    toast(String(e), true);
+    return undefined;
+  }
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  props: Partial<HTMLElementTagNameMap[K]> & { class?: string } = {},
+  ...children: (Node | string)[]
+): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  const { class: cls, ...rest } = props;
+  if (cls) e.className = cls;
+  Object.assign(e, rest);
+  e.append(...children);
+  return e;
+}
+
+// ---------- 一覧 ----------
+
+async function refreshList() {
+  const q = $<HTMLInputElement>("#search").value;
+  const arch = $<HTMLInputElement>("#show-archived").checked;
+  const parts = await run(() => api.list(q, arch));
+  if (!parts) return;
+  state.parts = parts;
+  const ids = new Set(parts.map((p) => p.id));
+  for (const id of [...state.selected]) if (!ids.has(id)) state.selected.delete(id);
+  renderList();
+}
+
+function renderList() {
+  const tb = $("#parts tbody");
+  tb.replaceChildren(
+    ...state.parts.map((p) => {
+      const cb = el("input", { type: "checkbox", checked: state.selected.has(p.id) });
+      cb.onclick = (ev) => {
+        ev.stopPropagation();
+        if (cb.checked) state.selected.add(p.id);
+        else state.selected.delete(p.id);
+        updateSelectionUi();
+      };
+      const low = p.min_qty > 0 && p.qty < p.min_qty;
+      const tr = el(
+        "tr",
+        { class: [p.id === state.current ? "current" : "", p.archived ? "archived" : ""].join(" ") },
+        el("td", {}, cb),
+        el("td", { class: "id" }, String(p.id)),
+        el("td", { class: "cat", title: categoryTitle(p.category) }, p.category),
+        el("td", {}, p.name),
+        el("td", {}, p.value),
+        el("td", {}, p.package),
+        el("td", {}, p.location),
+        el("td", { class: "n" + (low ? " low" : "") }, String(p.qty)),
+      );
+      tr.onclick = () => openPart(p.id);
+      return tr;
+    }),
+  );
+  $("#count").textContent = `${state.parts.length} 件`;
+  updateSelectionUi();
+}
+
+function categoryTitle(code: string): string {
+  return state.categories.find((c) => c.code === code)?.name ?? "";
+}
+
+function updateSelectionUi() {
+  const n = state.selected.size;
+  const b = $<HTMLButtonElement>("#print-selected");
+  b.disabled = n === 0 || state.printing;
+  b.textContent = n ? `選択を印刷（${n} 枚）` : "選択を印刷";
+  const all = $<HTMLInputElement>("#select-all");
+  all.checked = n > 0 && n === state.parts.length;
+  all.indeterminate = n > 0 && n < state.parts.length;
+}
+
+// ---------- 詳細・編集 ----------
+
+const FIELDS: { key: keyof PartInput; label: string; type?: string; list?: string; wide?: boolean }[] = [
+  { key: "name", label: "名前 *", wide: true },
+  { key: "category", label: "分類" },
+  { key: "value", label: "値" },
+  { key: "package", label: "パッケージ", list: "dl-package" },
+  { key: "location", label: "保管場所", list: "dl-location" },
+  { key: "qty", label: "数量", type: "number" },
+  { key: "min_qty", label: "最低数量", type: "number" },
+  { key: "datasheet_url", label: "データシート URL", wide: true },
+];
+
+function readForm(form: HTMLFormElement): PartInput {
+  const fd = new FormData(form);
+  const v = (k: string) => String(fd.get(k) ?? "");
+  return {
+    name: v("name"),
+    category: v("category"),
+    value: v("value"),
+    package: v("package"),
+    location: v("location"),
+    qty: Math.max(0, parseInt(v("qty") || "0", 10) || 0),
+    min_qty: Math.max(0, parseInt(v("min_qty") || "0", 10) || 0),
+    datasheet_url: v("datasheet_url"),
+    notes: v("notes"),
+  };
+}
+
+function renderForm(input: PartInput, part: Part | null): HTMLFormElement {
+  const form = el("form", { class: "part-form" });
+  for (const f of FIELDS) {
+    if (f.key === "category") {
+      const sel = el("select", { name: "category" });
+      for (const o of categoryOptions(state.categories, input.category)) sel.append(el("option", { value: o.value }, o.label));
+      sel.value = input.category;
+      sel.onchange = () => applyHints(form, sel.value);
+      form.append(el("label", {}, f.label, sel));
+      continue;
+    }
+    const inp = el("input", { name: f.key, value: String(input[f.key]), type: f.type ?? "text" });
+    if (f.type === "number") inp.min = "0";
+    if (f.list) inp.setAttribute("list", f.list);
+    if (f.key === "name") inp.required = true;
+    form.append(el("label", { class: f.wide ? "wide" : "" }, f.label, inp));
+  }
+  form.append(el("label", { class: "wide" }, "メモ", el("textarea", { name: "notes", value: input.notes, rows: 2 })));
+  const actions = el("div", { class: "actions wide" });
+  const save = el("button", { type: "submit", class: "primary" }, part ? "保存" : "登録");
+  actions.append(save);
+  if (part) {
+    const arch = el("button", { type: "button" }, part.archived ? "アーカイブから戻す" : "アーカイブ");
+    arch.onclick = async () => {
+      const p = await run(() => api.archive(part.id, !part.archived));
+      if (p) {
+        toast(p.archived ? `#${p.id} をアーカイブしました（一覧から隠す。消してはいません）` : `#${p.id} を戻しました`);
+        await refreshList();
+        await openPart(p.id);
+      }
+    };
+    actions.append(arch);
+  }
+  form.append(actions);
+  applyHints(form, input.category);
+  form.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const data = readForm(form);
+    const p = await run(() => (part ? api.update(part.id, data) : api.create(data)));
+    if (!p) return;
+    toast(part ? `#${p.id} を保存しました` : `#${p.id} を登録しました`);
+    await refreshList();
+    await refreshSuggestions();
+    await openPart(p.id);
+  };
+  return form;
+}
+
+function applyHints(form: HTMLFormElement, code: string) {
+  const h = hintsFor(state.categories, code);
+  (form.elements.namedItem("value") as HTMLInputElement).placeholder = h.value;
+  (form.elements.namedItem("package") as HTMLInputElement).placeholder = h.package;
+}
+
+function renderStock(part: Part): HTMLElement {
+  const box = el("div", { class: "stock" });
+  const low = part.min_qty > 0 && part.qty < part.min_qty;
+  box.append(
+    el("div", { class: "qty" + (low ? " low" : "") }, String(part.qty)),
+    el("div", { class: "min" }, part.min_qty > 0 ? `最低 ${part.min_qty}` : ""),
+  );
+  const reason = el("input", { placeholder: "理由（任意）" });
+  const amount = el("input", { placeholder: "±数（例 -5）", size: 8 });
+  const btns = el("div", { class: "btns" });
+  for (const d of [-10, -1, 1, 10]) {
+    const b = el("button", { type: "button", class: d < 0 ? "minus" : "plus" }, signed(d));
+    b.onclick = () => adjust(part.id, d, reason.value);
+    btns.append(b);
+  }
+  const apply = el("button", { type: "button" }, "反映");
+  const doApply = () => {
+    const d = parseDelta(amount.value);
+    if (d === null) return toast("±の数を入れてください（例 -5、+20）", true);
+    void adjust(part.id, d, reason.value);
+  };
+  apply.onclick = doApply;
+  amount.onkeydown = (e) => {
+    if (e.key === "Enter") doApply();
+  };
+  box.append(btns, el("div", { class: "row" }, amount, reason, apply));
+  return box;
+}
+
+async function adjust(id: number, delta: number, reason: string) {
+  const p = await run(() => api.adjust(id, delta, reason));
+  if (!p) return;
+  toast(`#${id} ${signed(delta)} → ${p.qty}`);
+  await refreshList();
+  await openPart(id);
+}
+
+function renderLogs(logs: StockLog[]): HTMLElement {
+  const t = el("table", { class: "logs" });
+  for (const l of logs) {
+    t.append(
+      el(
+        "tr",
+        {},
+        el("td", {}, l.at.slice(5, 16)),
+        el("td", {}, logLabel(l)),
+        el("td", { class: "n" + (l.delta < 0 ? " minus" : " plus") }, signed(l.delta)),
+        el("td", { class: "n" }, `→ ${l.qty_after}`),
+      ),
+    );
+  }
+  return t;
+}
+
+async function renderPreview(canvas: HTMLCanvasElement, qrText: HTMLElement, id: number) {
+  const pv = await run(() => api.preview(id));
+  if (!pv) return;
+  const px = unpackBits(pv.w, pv.h, pv.bits);
+  const s = 3; // 拡大
+  canvas.width = pv.w * s;
+  canvas.height = pv.h * s;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#111";
+  for (let y = 0; y < pv.h; y++) for (let x = 0; x < pv.w; x++) if (px[y * pv.w + x]) ctx.fillRect(x * s, y * s, s, s);
+  qrText.textContent = pv.qr;
+}
+
+function renderLabelBox(part: Part): HTMLElement {
+  const canvas = el("canvas", { class: "preview" });
+  const qr = el("code", { class: "qr" });
+  const copies = el("input", { type: "number", min: "1", max: "20", value: "1", size: 3 });
+  const print = el("button", { type: "button", class: "primary" }, "ラベルを印刷");
+  print.onclick = () => printIds([part.id], Math.max(1, parseInt(copies.value, 10) || 1));
+  const box = el(
+    "div",
+    { class: "label-box" },
+    canvas,
+    el("div", { class: "row" }, qr),
+    el("div", { class: "row" }, "枚数", copies, print),
+  );
+  void renderPreview(canvas, qr, part.id);
+  return box;
+}
+
+async function openPart(id: number | null) {
+  state.current = id;
+  const pane = $("#detail");
+  if (id === null) {
+    pane.replaceChildren(el("h2", {}, "新規登録"), renderForm(emptyInput(), null));
+    $<HTMLInputElement>("input[name=name]", pane).focus();
+    renderList();
+    return;
+  }
+  const d = await run(() => api.get(id));
+  if (!d) return;
+  const p = d.part;
+  const title = el("h2", {}, el("span", { class: "id" }, `#${p.id} `), p.name, p.archived ? el("span", { class: "tag" }, "アーカイブ") : "");
+  const ds = p.datasheet_url
+    ? el("a", { href: p.datasheet_url, target: "_blank", rel: "noopener" }, "データシート")
+    : "";
+  pane.replaceChildren(
+    title,
+    el("div", { class: "cols" }, el("div", {}, renderStock(p), renderLabelBox(p)), el("div", {}, renderForm(p, p), ds)),
+    el("h3", {}, "記録"),
+    renderLogs(d.logs),
+  );
+  renderList();
+}
+
+// ---------- 印刷 ----------
+
+async function printIds(ids: number[], copies = 1) {
+  if (state.printing) return;
+  state.printing = true;
+  updateSelectionUi();
+  setPrinter("busy", `印刷中… 0/${ids.length}`);
+  const n = await run(() => api.print(ids, copies));
+  state.printing = false;
+  updateSelectionUi();
+  if (n !== undefined) toast(`${n} 種類 × ${copies} 枚を印刷しました`);
+  await refreshPrinter();
+}
+
+// ---------- プリンタ ----------
+
+function setPrinter(kind: "off" | "on" | "busy" | "warn", text: string) {
+  $("#printer-dot").className = "dot " + kind;
+  $("#printer-text").textContent = text;
+}
+
+async function refreshPrinter() {
+  const s = await run(() => api.printerStatus());
+  showPrinter(s);
+}
+
+function showPrinter(s: Awaited<ReturnType<typeof api.printerStatus>> | undefined) {
+  const on = !!s?.connected;
+  $("#printer-connect").hidden = on;
+  $("#printer-disconnect").hidden = !on;
+  if (!s || !on) return setPrinter("off", "プリンタ未接続");
+  const parts = [s.name || "Q30"];
+  if (s.battery !== null) parts.push(`電池 ${s.battery}%`);
+  if (s.paper_ok === false) parts.push("用紙なし");
+  setPrinter(s.paper_ok === false ? "warn" : "on", parts.join(" · "));
+}
+
+// ---------- 設定 ----------
+
+function applyTheme(t: Theme) {
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem("theme", t);
+}
+
+async function refreshSuggestions() {
+  const s = await run(() => api.suggestions());
+  if (!s) return;
+  const fill = (id: string, xs: string[]) => $(id).replaceChildren(...xs.map((v) => el("option", { value: v })));
+  fill("#dl-package", s.packages);
+  fill("#dl-location", s.locations);
+}
+
+async function refreshServer() {
+  const [info, s] = await Promise.all([api.serverInfo(), api.settingsGet()]);
+  state.settings = s;
+  applyTheme(s.theme);
+  const url = $("#server-url");
+  if (info.error) {
+    url.textContent = `起動できません: ${info.error}`;
+    url.classList.add("error");
+  } else {
+    url.textContent = `http://${s.lan_ip}:${info.port || s.port}/`;
+    url.classList.remove("error");
+  }
+}
+
+function openSettings() {
+  const s = state.settings;
+  if (!s) return;
+  const dlg = $<HTMLDialogElement>("#settings");
+  const f = $<HTMLFormElement>("#settings-form");
+  (f.elements.namedItem("base_url") as HTMLInputElement).value = s.base_url;
+  (f.elements.namedItem("label_size") as HTMLSelectElement).value = s.label_size;
+  (f.elements.namedItem("port") as HTMLInputElement).value = String(s.port);
+  (f.elements.namedItem("printer_addr") as HTMLInputElement).value = s.printer_addr;
+  (f.elements.namedItem("theme") as HTMLSelectElement).value = s.theme;
+  (f.elements.namedItem("sync_url") as HTMLInputElement).value = s.sync_url;
+  $("#lan-ip").textContent = s.lan_ip;
+  void api.dataDir().then((d) => ($("#data-dir").textContent = d));
+  dlg.showModal();
+}
+
+async function saveSettings() {
+  const f = $<HTMLFormElement>("#settings-form");
+  const fd = new FormData(f);
+  const s = await run(() =>
+    api.settingsSet({
+      base_url: String(fd.get("base_url") ?? ""),
+      label_size: String(fd.get("label_size") ?? "12x30"),
+      port: parseInt(String(fd.get("port") ?? "8080"), 10) || 8080,
+      printer_addr: String(fd.get("printer_addr") ?? ""),
+      lan_ip: "",
+      theme: String(fd.get("theme") ?? "system") as Theme,
+      sync_url: String(fd.get("sync_url") ?? ""),
+    }),
+  );
+  if (s) {
+    const urlChanged = s.sync_url !== state.settings?.sync_url;
+    state.settings = s;
+    applyTheme(s.theme);
+    toast("設定を保存しました");
+    await refreshServer();
+    if (state.current !== null) await openPart(state.current);
+    if (urlChanged && s.sync_url) await syncNow();
+  }
+}
+
+// ---------- 同期 ----------
+
+function showSyncButton() {
+  const b = $<HTMLButtonElement>("#sync");
+  b.hidden = !state.settings?.sync_url;
+  b.disabled = state.syncing;
+  b.textContent = state.syncing ? "同期中…" : "同期";
+}
+
+async function afterSync(r: SyncResult | undefined, quiet = false) {
+  if (!r) return;
+  if (r.kind === "conflict") {
+    $("#conflict-local").textContent = String(r.local_parts);
+    $("#conflict-remote").textContent = String(r.remote_parts);
+    const dlg = $<HTMLDialogElement>("#conflict");
+    if (!dlg.open) dlg.showModal();
+    return;
+  }
+  if (r.kind === "push_failed") toast(r.message, true);
+  else if (!quiet || r.kind === "pulled") toast(r.message);
+}
+
+async function syncNow(quiet = false) {
+  if (state.syncing || !state.settings?.sync_url) return;
+  state.syncing = true;
+  showSyncButton();
+  try {
+    await afterSync(await run(() => api.syncNow()), quiet);
+  } finally {
+    state.syncing = false;
+    showSyncButton();
+  }
+}
+
+async function resolveConflict(keep: "local" | "remote") {
+  state.syncing = true;
+  showSyncButton();
+  try {
+    const r = await run(() => api.syncResolve(keep));
+    await afterSync(r);
+    // 閉じる途中だったら、片付いたので閉じる
+    if (r && state.closing && r.kind !== "conflict") await api.quit();
+  } finally {
+    state.syncing = false;
+    showSyncButton();
+  }
+}
+
+// ---------- 起動 ----------
+
+function wire() {
+  let t = 0;
+  $("#search").oninput = () => {
+    clearTimeout(t);
+    t = window.setTimeout(refreshList, 200);
+  };
+  $("#show-archived").onchange = refreshList;
+  $("#new-part").onclick = () => openPart(null);
+  $<HTMLInputElement>("#select-all").onchange = (e) => {
+    const on = (e.target as HTMLInputElement).checked;
+    state.selected = new Set(on ? state.parts.map((p) => p.id) : []);
+    renderList();
+  };
+  $("#print-selected").onclick = () => printIds([...state.selected].sort((a, b) => a - b));
+  $("#printer-connect").onclick = async () => {
+    setPrinter("busy", "接続中…（10 秒ほど）");
+    const s = await run(() => api.printerConnect());
+    showPrinter(s);
+  };
+  $("#printer-disconnect").onclick = async () => {
+    await run(() => api.printerDisconnect());
+    showPrinter(undefined);
+  };
+  $("#open-settings").onclick = openSettings;
+  $("#sync").onclick = () => syncNow();
+  $<HTMLDialogElement>("#conflict").onclose = () => {
+    const v = $<HTMLDialogElement>("#conflict").returnValue;
+    if (v === "local" || v === "remote") void resolveConflict(v);
+    else state.closing = false;
+  };
+  $<HTMLDialogElement>("#settings").onclose = () => {
+    if ($<HTMLDialogElement>("#settings").returnValue === "save") void saveSettings();
+  };
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "f") {
+      e.preventDefault();
+      $<HTMLInputElement>("#search").focus();
+    }
+  });
+}
+
+async function main() {
+  wire();
+  await listen<number>("part-changed", async (ev) => {
+    toast(`スマホで #${ev.payload} の在庫が変わりました`);
+    await refreshList();
+    if (state.current === ev.payload) await openPart(ev.payload);
+  });
+  await listen<PrintProgress>("print-progress", (ev) => {
+    const p = ev.payload;
+    setPrinter("busy", `印刷中… ${p.index + 1}/${p.total}（#${p.id} ${Math.round((p.sent / p.bytes) * 100)}%）`);
+  });
+  await listen<string>("server-error", () => refreshServer());
+  await listen("data-replaced", async () => {
+    await Promise.all([refreshList(), refreshSuggestions()]);
+    const cur = state.current;
+    if (cur !== null) {
+      if (state.parts.some((p) => p.id === cur)) await openPart(cur);
+      else $("#detail").replaceChildren(el("p", { class: "empty" }, "このパーツは同期で無くなりました。"));
+    }
+  });
+  await listen("sync-closing", () => {
+    state.syncing = true;
+    showSyncButton();
+    toast("同期してから閉じます…");
+  });
+  await listen<SyncResult>("sync-conflict", (ev) => {
+    state.syncing = false;
+    state.closing = true;
+    showSyncButton();
+    void afterSync(ev.payload);
+  });
+  await listen("sync-busy", () => toast("同期が終わってから、もう一度閉じてください", true));
+  state.categories = (await run(() => api.categories())) ?? [];
+  await Promise.all([refreshList(), refreshSuggestions(), refreshServer()]);
+  showSyncButton();
+  await syncNow(true); // 起動時に最新を取得
+}
+
+void main();
