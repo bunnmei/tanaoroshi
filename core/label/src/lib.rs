@@ -61,6 +61,10 @@ pub struct Spec {
     pub margin: usize,
     /// QR の 1 モジュールの最小ドット数
     pub min_module: usize,
+    /// 左端（印刷の始まり）で印刷できない幅（ドット）。印刷位置の調整で絵を左へずらした分
+    pub skip_start: usize,
+    /// 右端で印刷できない幅（ドット）。調整で右へずらした分
+    pub skip_end: usize,
 }
 
 impl Spec {
@@ -72,11 +76,26 @@ impl Spec {
     pub fn len_dots(&self) -> usize {
         (self.len_mm * 8.0).round() as usize
     }
+    /// 印刷位置の調整（横、ドット。- で左へずらす）の分だけ、端を空けて描く。
+    /// ずらしてはみ出した分は印刷されないので、そこに QR や文字を置かない
+    pub fn with_offset(mut self, offset_x: i32) -> Spec {
+        self.skip_start = (-offset_x).max(0) as usize;
+        self.skip_end = offset_x.max(0) as usize;
+        self
+    }
+    /// 描き始める x（左の余白＋印刷できない幅）
+    fn left(&self) -> usize {
+        self.margin + self.skip_start
+    }
+    /// 描ける右端の x（これより左に描く）
+    fn right(&self) -> usize {
+        self.len_dots().saturating_sub(self.margin + self.skip_end)
+    }
 }
 
 impl Default for Spec {
     fn default() -> Self {
-        Spec { len_mm: 30.0, head_dots: 96, margin: 8, min_module: 3 }
+        Spec { len_mm: 30.0, head_dots: 96, margin: 8, min_module: 3, skip_start: 0, skip_end: 0 }
     }
 }
 
@@ -94,6 +113,33 @@ pub fn part_url(base: &str, id: i64) -> String {
     format!("{}/P/{}", base.trim_end_matches('/'), id).to_uppercase()
 }
 
+/// 保管場所のページの URL。英大文字・数字・`-.` 以外は %XX（大文字）にして、
+/// 全体を QR の英数字モードに収める（日本語の場所名でも QR が小さくなる）
+pub fn location_url(base: &str, name: &str) -> String {
+    let mut enc = String::new();
+    for b in name.as_bytes() {
+        match b {
+            b'0'..=b'9' | b'A'..=b'Z' | b'-' | b'.' => enc.push(*b as char),
+            _ => enc.push_str(&format!("%{b:02X}")),
+        }
+    }
+    format!("{}/L/{}", base.trim_end_matches('/').to_uppercase(), enc)
+}
+
+/// QR のモジュール（`n`×`n`、行ごと、true＝黒）。`ec` は 'L' / 'M' / 'Q' / 'H'（それ以外は M）。
+/// ラベル作成画面で、好きな大きさに描くために使う。
+pub fn qr_modules(text: &str, ec: char) -> Result<(usize, Vec<bool>)> {
+    let level = match ec.to_ascii_uppercase() {
+        'L' => EcLevel::L,
+        'Q' => EcLevel::Q,
+        'H' => EcLevel::H,
+        _ => EcLevel::M,
+    };
+    let code = QrCode::with_error_correction_level(text.as_bytes(), level).map_err(|e| Error::Qr(e.to_string()))?;
+    let n = code.width();
+    Ok((n, code.to_colors().into_iter().map(|c| c == qrcode::Color::Dark).collect()))
+}
+
 /// QR を描く。戻り値は描いた幅（ドット）
 fn draw_qr(b: &mut Bitmap, text: &str, spec: &Spec) -> Result<usize> {
     let code = QrCode::with_error_correction_level(text.as_bytes(), EcLevel::L).map_err(|e| Error::Qr(e.to_string()))?;
@@ -104,7 +150,7 @@ fn draw_qr(b: &mut Bitmap, text: &str, spec: &Spec) -> Result<usize> {
         return Err(Error::QrTooBig { modules: n, min_dot: spec.min_module, avail });
     }
     let size = n * m;
-    let x0 = spec.margin;
+    let x0 = spec.left();
     let y0 = (spec.head_dots - size) / 2;
     let colors = code.to_colors();
     for (i, c) in colors.iter().enumerate() {
@@ -169,11 +215,11 @@ pub const MAX_LINES: usize = 4;
 pub fn render(spec: &Spec, content: &Content, font: &Font) -> Result<Bitmap> {
     let (w, h) = (spec.len_dots(), spec.head_dots);
     let mut b = Bitmap::new(w, h);
-    let mut x = spec.margin;
+    let mut x = spec.left();
     if !content.qr.is_empty() {
         x += draw_qr(&mut b, &content.qr, spec)? + 6;
     }
-    let max_w = (w - spec.margin).saturating_sub(x) as f32;
+    let max_w = spec.right().saturating_sub(x) as f32;
     // 行数に応じた大きさ（合計が 96−余白 に収まる）
     // 1 行目（名前）だけ少し大きく。4 行で 18 ドット ≒ 2.3mm（Q30 実機で読める大きさ）
     let sizes: &[f32] = match content.lines.len() {
@@ -190,6 +236,55 @@ pub fn render(spec: &Spec, content: &Content, font: &Font) -> Result<Bitmap> {
         draw_text(&mut b, font, &t, x, top.round() as usize, *px);
         top += px * LINE_GAP;
     }
+    Ok(b)
+}
+
+/// 文字の上下の黒い部分（ベースラインからの高さ。上が正）。(上端, 下端)
+fn ink_extent(font: &Font, s: &str, px: f32) -> (i32, i32) {
+    let (mut top, mut bottom) = (i32::MIN, i32::MAX);
+    for ch in s.chars().filter(|c| !c.is_whitespace()) {
+        let m = font.metrics(ch, px);
+        top = top.max(m.height as i32 + m.ymin);
+        bottom = bottom.min(m.ymin);
+    }
+    if top == i32::MIN { (0, 0) } else { (top, bottom) }
+}
+
+/// 保管場所のラベルで、この文字数が横に入る大きさを上限にする（実機で見切れたので控えめに）
+pub const BIG_CHARS: usize = 7;
+/// 文字数の目安に使う文字（英大文字と数字の平均くらいの幅）
+const BIG_REF: &str = "A0B1C2D";
+
+/// 文字 1 行を上下中央に描く（保管場所のラベル用）。QR は左に。
+/// 大きさは BIG_CHARS 文字が横に入るくらい。それより長い名前は入るまで小さくする
+pub fn render_big(spec: &Spec, qr: &str, text: &str, font: &Font) -> Result<Bitmap> {
+    let (w, h) = (spec.len_dots(), spec.head_dots);
+    let mut b = Bitmap::new(w, h);
+    let mut x = spec.left();
+    if !qr.is_empty() {
+        x += draw_qr(&mut b, qr, spec)? + 8;
+    }
+    // 右端と上下は余白を多めに（端は印刷位置のずれで切れやすい）
+    let max_w = spec.right().saturating_sub(spec.margin + x) as f32;
+    let max_h = h as i32 - 2 * (spec.margin as i32 + 8);
+    const MIN: f32 = 20.0;
+    let reference: String = BIG_REF.chars().cycle().take(BIG_CHARS).collect();
+    let fits = |s: &str, p: f32| {
+        let (t, bo) = ink_extent(font, s, p);
+        text_width(font, s, p) <= max_w && t - bo <= max_h
+    };
+    // 目安の文字数が入る大きさ → 名前がそれより長ければさらに小さく
+    let px = (MIN as i32..=72)
+        .rev()
+        .map(|p| p as f32)
+        .find(|&p| fits(&reference, p) && fits(text, p))
+        .unwrap_or(MIN);
+    let t = fit(font, text, px, max_w);
+    let (ink_top, ink_bottom) = ink_extent(font, &t, px);
+    let baseline = (h as i32 - (ink_top - ink_bottom)) / 2 + ink_top;
+    let ascent = font.horizontal_line_metrics(px).map(|m| m.ascent).unwrap_or(px * 0.88);
+    let top = (baseline as f32 - ascent).round().max(0.0) as usize;
+    draw_text(&mut b, font, &t, x, top, px);
     Ok(b)
 }
 
@@ -264,5 +359,73 @@ mod tests {
         // 余白（上下 4 ドット）は白
         assert!((0..b.w).all(|x| !b.get(x, 0) && !b.get(x, 95)));
         assert!(b.px.iter().filter(|p| **p).count() > 1000);
+    }
+
+    #[test]
+    fn render_big_fits_seven_chars_centered() {
+        let Ok(font) = find_font() else {
+            eprintln!("フォントがないので省略");
+            return;
+        };
+        let spec = Spec::from_size("12x40").unwrap();
+        let draw = |name: &str| {
+            let qr = location_url("http://192.168.0.10:8080", name);
+            render_big(&spec, &qr, name, &font).unwrap()
+        };
+        // QR の右（x ≥ 96）の黒い行と列
+        let rows = |b: &Bitmap| -> Vec<usize> { (0..b.h).filter(|&y| (96..b.w).any(|x| b.get(x, y))).collect() };
+        let last_col = |b: &Bitmap| (0..b.w).rev().find(|&x| (0..b.h).any(|y| b.get(x, y))).unwrap();
+        let (five, seven) = (draw("S_A-1"), draw("CH_B-12"));
+        // 7 文字でも右端の余白（2×margin）を残して入り、5 文字と同じ大きさ
+        assert!(last_col(&seven) < seven.w - 2 * spec.margin, "右端に寄りすぎ {}", last_col(&seven));
+        let span = |r: &[usize]| r.last().unwrap() - r.first().unwrap();
+        assert!(span(&rows(&five)).abs_diff(span(&rows(&seven))) <= 3);
+        // 上下は余白を残して中央
+        let r = rows(&five);
+        let (top, bottom) = (r[0], five.h - 1 - r.last().unwrap());
+        assert!(top >= spec.margin + 8 && bottom >= spec.margin + 8, "上下の余白 {top} {bottom}");
+        assert!(top.abs_diff(bottom) <= 2, "中央でない {top} {bottom}");
+        // 長い名前は小さくなって入る（QR が入らない長さなのでアプリと同じく文字だけ）
+        let long = render_big(&spec, "", "とても長い保管場所の名前", &font).unwrap();
+        assert!(last_col(&long) < long.w - spec.margin);
+    }
+
+    #[test]
+    fn offset_keeps_qr_inside_printable_area() {
+        // 調整で左へ 16 ドットずらすと、絵の左 16 ドットは印刷されない → QR はその右から
+        let Ok(font) = find_font() else {
+            eprintln!("フォントがないので省略");
+            return;
+        };
+        let spec = Spec::from_size("12x40").unwrap().with_offset(-16);
+        let content = Content { qr: part_url("http://192.168.0.10:8080", 1), lines: vec!["抵抗".into()] };
+        let b = render(&spec, &content, &font).unwrap();
+        let first = (0..b.w).find(|&x| (0..b.h).any(|y| b.get(x, y))).unwrap();
+        assert_eq!(first, 8 + 16);
+        // ずらしたあと（印刷される絵）でも QR は欠けない
+        let dark = b.px.iter().filter(|&&p| p).count();
+        assert_eq!(b.shifted(-16, 0).px.iter().filter(|&&p| p).count(), dark);
+        // 右へずらすときは右端を空ける
+        let r = Spec::from_size("12x40").unwrap().with_offset(8);
+        assert_eq!((r.left(), r.right()), (8, 320 - 16));
+    }
+
+    #[test]
+    fn location_url_is_alphanumeric() {
+        let u = location_url("http://192.168.0.2:8080/", "箱A-3 b");
+        assert_eq!(u, "HTTP://192.168.0.2:8080/L/%E7%AE%B1A-3%20%62");
+        let ok = |c: char| c.is_ascii_digit() || c.is_ascii_uppercase() || " $%*+-./:".contains(c);
+        assert!(u.chars().all(ok));
+    }
+
+    #[test]
+    fn qr_modules_size() {
+        let (n, m) = qr_modules("HELLO", 'L').unwrap();
+        assert_eq!(n, 21);
+        assert_eq!(m.len(), 21 * 21);
+        assert!(m[0], "左上は位置検出パターン（黒）");
+        let (n2, _) = qr_modules("HELLO", 'H').unwrap();
+        assert!(n2 >= 21);
+        assert!(qr_modules(&"x".repeat(5000), 'H').is_err());
     }
 }

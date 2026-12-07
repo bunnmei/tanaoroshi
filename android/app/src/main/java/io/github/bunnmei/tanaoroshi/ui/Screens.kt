@@ -121,8 +121,51 @@ fun ListScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     }
 }
 
+// ---------- 保管場所（場所のラベルの QR から） ----------
+
 @Composable
-private fun PartRow(p: Part, categoryName: String?, onClick: () -> Unit) {
+fun LocationScreen(vm: MainViewModel, name: String, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxSize()) {
+        Loading(vm)
+        if (!vm.lanAllowed) LanCard(vm)
+        vm.error?.let { ErrorCard(it) { vm.go(Screen.Location(name)) } }
+        Text(
+            "この場所のパーツ ${vm.locationParts.size} 種類",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        HorizontalDivider()
+        LazyColumn(Modifier.weight(1f)) {
+            items(vm.locationParts, key = { it.id }) { p ->
+                PartRow(p, vm.categories[p.category], showLocation = false) {
+                    vm.go(Screen.Detail(p.id, from = Screen.Location(name)))
+                }
+                HorizontalDivider()
+            }
+            if (vm.locationParts.isEmpty() && vm.error == null && !vm.loading) {
+                item {
+                    Text(
+                        "「$name」にあるパーツはありません。",
+                        modifier = Modifier.padding(24.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        Button(
+            onClick = { vm.go(Screen.Scan) },
+            modifier = Modifier.fillMaxWidth().padding(12.dp).height(56.dp),
+        ) {
+            Icon(Icons.Filled.QrCodeScanner, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("ラベルを読む", fontSize = 18.sp)
+        }
+    }
+}
+
+@Composable
+private fun PartRow(p: Part, categoryName: String?, showLocation: Boolean = true, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -134,7 +177,7 @@ private fun PartRow(p: Part, categoryName: String?, onClick: () -> Unit) {
                 p.category.takeIf { it.isNotEmpty() }?.let { c -> categoryName?.let { "$c $it" } ?: c },
                 p.value,
                 p.pkg,
-                p.location.takeIf { it.isNotEmpty() }?.let { "📦 $it" },
+                p.location.takeIf { showLocation && it.isNotEmpty() }?.let { "📦 $it" },
             ).filterNotNull().filter { it.isNotEmpty() }.joinToString("  ")
             Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)

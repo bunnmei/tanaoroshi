@@ -76,6 +76,19 @@ object Parse {
 
 object Links {
     private val PART_PATH = Regex("""/p/(\d+)/?$""", RegexOption.IGNORE_CASE)
+    private val LOCATION_PATH = Regex("""/l/([^/?#]+)/?$""", RegexOption.IGNORE_CASE)
+
+    /**
+     * 保管場所のラベルの QR から場所の名前を取り出す。
+     * QR は "HTTP://192.168.0.10:8080/L/%E7%AE%B1A-3" のように、英大文字・数字・-. 以外が %XX。
+     */
+    fun locationName(text: String): String? {
+        val t = text.trim()
+        if (!t.startsWith("http", ignoreCase = true)) return null
+        val raw = LOCATION_PATH.find(t.substringBefore('?').substringBefore('#'))?.groupValues?.get(1) ?: return null
+        // URLDecoder は + を空白にするが、PC は + も %2B にするので問題ない
+        return runCatching { java.net.URLDecoder.decode(raw, "UTF-8") }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }
 
     /**
      * ラベルの QR からパーツの ID を取り出す。
@@ -105,9 +118,10 @@ object Links {
         return "$scheme://$host:$port"
     }
 
-    /** ラベルの QR の URL から PC のアドレスを取り出す（パーツの URL でなければ null） */
+    /** ラベルの QR の URL から PC のアドレスを取り出す（パーツ・保管場所の URL でなければ null） */
     fun baseFromQr(text: String): String? {
-        if (partId(text) == null || !text.trim().startsWith("http", ignoreCase = true)) return null
+        if (partId(text) == null && locationName(text) == null) return null
+        if (!text.trim().startsWith("http", ignoreCase = true)) return null
         return normalizeBase(text)
     }
 }

@@ -9,6 +9,10 @@
   <body>
     <header>
       <strong class="app"><img src="/icon.svg" alt="" class="logo" />Tanaoroshi</strong>
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-view="parts" class="on">在庫</button>
+        <button role="tab" data-view="designer">ラベル作成</button>
+      </nav>
       <div class="printer">
         <span id="printer-dot" class="dot"></span>
         <span id="printer-text">プリンタ未接続</span>
@@ -20,7 +24,7 @@
       <button id="open-settings" title="設定">設定</button>
     </header>
 
-    <main>
+    <main id="view-parts">
       <section class="list-pane">
         <div class="toolbar">
           <input id="search" type="search" placeholder="検索（名前・値・場所・#ID）" />
@@ -55,6 +59,72 @@
       </section>
     </main>
 
+    <main id="view-designer" class="designer" hidden>
+      <aside class="d-left">
+        <h3>追加</h3>
+        <div class="d-add">
+          <button id="d-add-text" title="文字"><b>T</b> 文字</button>
+          <button id="d-add-qr" title="URL や文字の QR コード"><b>▦</b> QR</button>
+          <button id="d-add-image" title="SVG・PNG・JPEG（ドロップ・貼り付けでも）"><b>🖼</b> 画像</button>
+          <button id="d-add-rect" title="四角い枠"><b>▭</b> 枠</button>
+          <button id="d-add-line" title="横線（縦にするには幅と高さを変える）"><b>―</b> 線</button>
+        </div>
+        <h3>重なり（上が手前）</h3>
+        <ul id="d-layers" class="d-layers"></ul>
+        <h3>テンプレート</h3>
+        <select id="d-tpl"></select>
+        <div class="d-tpl-row">
+          <input id="d-tpl-name" placeholder="名前を付けて保存" />
+          <button id="d-tpl-save">保存</button>
+        </div>
+        <button id="d-tpl-del" class="link" disabled>選んだテンプレートを外す</button>
+      </aside>
+
+      <section class="d-center">
+        <div class="d-toolbar">
+          <label>ラベル
+            <select id="d-size">
+              <option value="30">12 × 30 mm</option>
+              <option value="40">12 × 40 mm</option>
+              <option value="50">12 × 50 mm</option>
+              <option value="custom">長さを指定…</option>
+            </select>
+          </label>
+          <input id="d-len" type="number" min="5" max="200" step="1" hidden title="長さ（mm）" />
+          <label>表示
+            <select id="d-zoom">
+              <option value="fit">幅に合わせる</option>
+              <option value="3">3 倍</option>
+              <option value="5">5 倍</option>
+              <option value="8">8 倍</option>
+            </select>
+          </label>
+          <label class="check"><input id="d-margin" type="checkbox" checked /> 端 1 mm の目安</label>
+          <span class="spacer"></span>
+          <button id="d-undo" title="元に戻す（Ctrl+Z）">↶</button>
+          <button id="d-redo" title="やり直す（Ctrl+Shift+Z）">↷</button>
+          <button id="d-clear" title="すべて消す">消去</button>
+        </div>
+        <div id="d-stage-wrap" class="d-stage-wrap">
+          <canvas id="d-stage" class="d-stage"></canvas>
+        </div>
+        <div class="d-bottom">
+          <div class="d-actual-box">
+            <span>実寸</span>
+            <canvas id="d-actual" class="d-actual"></canvas>
+            <small id="d-size-info"></small>
+          </div>
+          <span class="spacer"></span>
+          <button id="d-offset" class="link" title="印刷がラベルからずれるときに">位置の調整…</button>
+          <label>枚数 <input id="d-copies" type="number" min="1" max="99" value="1" /></label>
+          <button id="d-print" class="primary big">印刷</button>
+        </div>
+        <p class="hint">表示は印刷される白黒そのままです（1 マス＝1 ドット＝0.125 mm）。</p>
+      </section>
+
+      <aside id="d-props" class="d-props"></aside>
+    </main>
+
     <div id="toast" class="toast" hidden></div>
 
     <dialog id="settings">
@@ -75,6 +145,17 @@
             <option value="12x40">12 × 40 mm</option>
           </select>
         </label>
+        <fieldset class="offset">
+          <legend>印刷位置の調整</legend>
+          <p class="hint">印刷がラベルからずれるときに。ラベルを読む向き（文字が横書きに見える向き）で考えます。</p>
+          <div class="offset-row">
+            <label>横（mm）<input name="offset_x" type="number" step="0.125" min="-4" max="4" /></label>
+            <label>縦（mm）<input name="offset_y" type="number" step="0.125" min="-4" max="4" /></label>
+          </div>
+          <p class="hint">横は ＋ で右（ラベルの終わり側）、− で左へ。縦は ＋ で下、− で上へ。0.125 mm（1 ドット）きざみ、±4 mm まで。</p>
+          <button type="button" id="print-calibration">確認用を印刷</button>
+          <p class="hint">ラベルのふちに線と 1 mm の目盛り、真ん中に十字を印刷します。欠けた辺の方向へずれているので、その分を逆向きに入れてください（例: 右の線が切れて左の線との間が余る → 横を −）。</p>
+        </fieldset>
         <label>スマホ用サーバのポート（再起動で反映）<input name="port" type="number" min="1024" max="65535" /></label>
         <label>プリンタの MAC（空なら自動で探す）<input name="printer_addr" placeholder="例 AA:BB:CC:DD:EE:FF" /></label>
         <label>同期先の git リポジトリ（空なら同期しない）<input name="sync_url" placeholder="例 git@github.com:you/tanaoroshi-data.git" /></label>
@@ -84,6 +165,25 @@
           <button value="save" class="primary">保存</button>
         </div>
       </form>
+    </dialog>
+
+    <dialog id="locations">
+      <h3>保管場所の一覧</h3>
+      <p class="hint">登録・編集のプルダウンに出る場所です。名前を変えると、その場所のパーツもまとめて変わります。一覧から外しても、パーツの場所はそのまま残ります。</p>
+      <ul id="loc-list" class="loc-list"></ul>
+      <div id="loc-label" class="label-box" hidden>
+        <canvas class="preview" id="loc-canvas"></canvas>
+        <div class="row"><code class="qr" id="loc-qr"></code></div>
+        <div class="row">長さ <select id="loc-len"><option value="30">30 mm</option><option value="40">40 mm</option><option value="50">50 mm</option></select>
+          枚数 <input id="loc-copies" type="number" min="1" max="20" value="1" size="3" /><button id="loc-print" class="primary">ラベルを印刷</button></div>
+      </div>
+      <div class="loc-add">
+        <input id="loc-new" placeholder="新しい場所（例 箱A-3、引出し2）" />
+        <button id="loc-add" class="primary">追加</button>
+      </div>
+      <div class="actions">
+        <button id="loc-close">閉じる</button>
+      </div>
     </dialog>
 
     <dialog id="conflict">
@@ -104,7 +204,6 @@
     </dialog>
 
     <datalist id="dl-package"></datalist>
-    <datalist id="dl-location"></datalist>
 
     <script type="module" src="./src/main.ts"></script>
   </body>

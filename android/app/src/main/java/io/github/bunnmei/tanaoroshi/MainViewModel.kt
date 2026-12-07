@@ -13,7 +13,10 @@ import kotlinx.coroutines.launch
 
 sealed interface Screen {
     data object List : Screen
-    data class Detail(val id: Long) : Screen
+    /** from は戻る先（保管場所の画面から開いたときはそこへ戻る） */
+    data class Detail(val id: Long, val from: Screen = List) : Screen
+    /** 保管場所のラベルから開く：その場所のパーツ */
+    data class Location(val name: String) : Screen
     data object Scan : Screen
     data object Settings : Screen
 }
@@ -47,6 +50,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var categories by mutableStateOf<Map<String, String>>(emptyMap())
         private set
 
+    /** 保管場所の画面のパーツ */
+    var locationParts by mutableStateOf<kotlin.collections.List<Part>>(emptyList())
+        private set
+
     /** LAN の PC につなぐ許可（Android 17 以降） */
     var lanAllowed by mutableStateOf(true)
     var requestLan: () -> Unit = {}
@@ -62,14 +69,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         when (s) {
             is Screen.List -> refreshList()
             is Screen.Detail -> openPart(s.id)
+            is Screen.Location -> openLocation(s.name)
             else -> {}
         }
     }
 
     /** 戻る。true なら画面の中で戻れた */
-    fun back(): Boolean = when (screen) {
+    fun back(): Boolean = when (val s = screen) {
         is Screen.List -> false
         is Screen.Settings -> if (base.isEmpty()) false else { go(Screen.List); true }
+        is Screen.Detail -> { go(s.from); true }
         else -> { go(Screen.List); true }
     }
 
@@ -78,6 +87,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         when (val s = screen) {
             is Screen.List -> refreshList()
             is Screen.Detail -> openPart(s.id, keep = true)
+            is Screen.Location -> openLocation(s.name, keep = true)
             else -> {}
         }
     }
@@ -98,6 +108,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 if (categories.isEmpty()) categories = api().info().associate { it.code to it.name }
                 parts = api().list(query)
+                error = null
+            } catch (e: ApiException) {
+                error = e.message
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    private fun openLocation(name: String, keep: Boolean = false) {
+        if (!keep) locationParts = emptyList()
+        viewModelScope.launch {
+            loading = true
+            try {
+                if (categories.isEmpty()) categories = api().info().associate { it.code to it.name }
+                // 検索は場所にも部分一致するので、名前が完全に同じものだけ残す
+                locationParts = api().list(name).filter { it.location == name }
                 error = null
             } catch (e: ApiException) {
                 error = e.message
@@ -144,15 +171,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** QR を読んだ。パーツのラベルなら true */
+    /** QR を読んだ。パーツか保管場所のラベルなら true */
     fun onScanned(text: String): Boolean {
-        val id = Links.partId(text) ?: run {
-            message = "Tanaoroshi のラベルではありません: ${text.take(40)}"
-            return false
-        }
+        val next: Screen = Links.partId(text)?.let { Screen.Detail(it) }
+            ?: Links.locationName(text)?.let { Screen.Location(it) }
+            ?: run {
+                message = "Tanaoroshi のラベルではありません: ${text.take(40)}"
+                return false
+            }
         // まだ PC が決まっていなければ、ラベルの URL の PC を使う
         if (base.isEmpty()) Links.baseFromQr(text)?.let { saveBase(it) }
-        go(Screen.Detail(id))
+        go(next)
         return true
     }
 

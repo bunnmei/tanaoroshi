@@ -18,6 +18,17 @@ class ModelTest {
     }
 
     @Test
+    fun locationNameFromLabelQr() {
+        // PC の label::location_url と同じ形
+        assertEquals("箱a 3", Links.locationName("HTTP://192.168.0.10:8080/L/%E7%AE%B1%61%203"))
+        assertEquals("S_A-1", Links.locationName("http://192.168.0.10:8080/l/S%5FA-1/"))
+        assertEquals("1+1", Links.locationName("HTTP://X:8080/L/1%2B1"))
+        assertNull(Links.locationName("HTTP://192.168.0.10:8080/P/12"))
+        assertNull(Links.locationName("/L/abc"))
+        assertNull(Links.partId("HTTP://192.168.0.10:8080/L/12"))
+    }
+
+    @Test
     fun normalizeBase() {
         assertEquals("http://192.168.0.10:8080", Links.normalizeBase("192.168.0.10"))
         assertEquals("http://192.168.0.10:9000", Links.normalizeBase(" HTTP://192.168.0.10:9000/P/1 "))
@@ -32,6 +43,7 @@ class ModelTest {
     fun baseFromQr() {
         assertEquals("http://192.168.0.10:8080", Links.baseFromQr("HTTP://192.168.0.10:8080/P/12"))
         assertNull(Links.baseFromQr("12"))
+        assertEquals("http://192.168.0.10:8080", Links.baseFromQr("HTTP://192.168.0.10:8080/L/S%5FA-1"))
     }
 
     @Test

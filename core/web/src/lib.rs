@@ -30,6 +30,8 @@ pub fn router(s: Shared) -> Router {
         .route("/", get(index))
         .route("/p/{id}", get(part_page))
         .route("/P/{id}", get(part_page))
+        .route("/l/{name}", get(location_page))
+        .route("/L/{name}", get(location_page))
         .route("/api/info", get(api_info))
         .route("/api/parts", get(api_list))
         .route("/api/parts/{id}", get(api_get))
@@ -54,8 +56,10 @@ impl IntoResponse for AppError {
 impl From<inventory::Error> for AppError {
     fn from(e: inventory::Error) -> Self {
         let code = match e {
-            inventory::Error::NotFound(_) => StatusCode::NOT_FOUND,
-            inventory::Error::Negative { .. } | inventory::Error::EmptyName => StatusCode::BAD_REQUEST,
+            inventory::Error::NotFound(_) | inventory::Error::NoLocation(_) => StatusCode::NOT_FOUND,
+            inventory::Error::Negative { .. } | inventory::Error::EmptyName | inventory::Error::Duplicate(_) => {
+                StatusCode::BAD_REQUEST
+            }
             inventory::Error::Sql(_) => StatusCode::INTERNAL_SERVER_ERROR,
         };
         AppError(code, e.to_string())
@@ -156,11 +160,12 @@ fn page(title: &str, body: &str) -> Html<String> {
     ))
 }
 
-async fn index(State(s): State<Shared>, Query(q): Query<ListQuery>) -> Result<Html<String>, AppError> {
-    let parts = lock(&s).list(&q.q, false)?;
+/// パーツの一覧（li）。場所のページでは場所を省く
+fn part_items(parts: &[Part], with_location: bool) -> String {
     let mut items = String::new();
-    for p in &parts {
-        let detail = [p.category.as_str(), p.value.as_str(), p.package.as_str(), p.location.as_str()]
+    for p in parts {
+        let loc = if with_location { p.location.as_str() } else { "" };
+        let detail = [p.category.as_str(), p.value.as_str(), p.package.as_str(), loc]
             .iter()
             .filter(|v| !v.is_empty())
             .copied()
@@ -178,12 +183,33 @@ async fn index(State(s): State<Shared>, Query(q): Query<ListQuery>) -> Result<Ht
     if parts.is_empty() {
         items = "<li class=\"sub\">見つかりません</li>".into();
     }
+    items
+}
+
+async fn index(State(s): State<Shared>, Query(q): Query<ListQuery>) -> Result<Html<String>, AppError> {
+    let parts = lock(&s).list(&q.q, false)?;
+    let items = part_items(&parts, true);
     Ok(page(
         "パーツ一覧",
         &format!(
             r#"<h1>パーツ</h1><form class="search"><input name="q" value="{q}" placeholder="名前・値・場所・#ID"><button>検索</button></form>
 <div class="card"><ul class="list">{items}</ul></div>"#,
             q = esc(&q.q)
+        ),
+    ))
+}
+
+/// 保管場所のラベルの QR から開くページ：その場所のパーツ一覧
+async fn location_page(State(s): State<Shared>, Path(name): Path<String>) -> Result<Html<String>, AppError> {
+    let parts: Vec<Part> = lock(&s).list("", false)?.into_iter().filter(|p| p.location == name).collect();
+    let items = part_items(&parts, false);
+    Ok(page(
+        &name,
+        &format!(
+            r#"<p class="id"><a href="/">一覧</a> · 保管場所</p><h1>{n}</h1><p class="sub">{c} 種類</p>
+<div class="card"><ul class="list">{items}</ul></div>"#,
+            n = esc(&name),
+            c = parts.len()
         ),
     ))
 }
@@ -283,7 +309,7 @@ mod tests {
 
     fn app() -> (Router, Arc<AtomicI64>) {
         let mut db = Db::open_in_memory().unwrap();
-        db.create(&PartInput { name: "NE555 <IC>".into(), qty: 5, min_qty: 3, ..Default::default() })
+        db.create(&PartInput { name: "NE555 <IC>".into(), location: "箱a 3".into(), qty: 5, min_qty: 3, ..Default::default() })
             .unwrap();
         let changed = Arc::new(AtomicI64::new(0));
         let c = changed.clone();
@@ -306,6 +332,18 @@ mod tests {
         }
         let r = app.oneshot(Request::get("/p/99").body(Body::empty()).unwrap()).await.unwrap();
         assert_eq!(r.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn location_page_lists_parts_there() {
+        let (app, _) = app();
+        // label::location_url("…", "箱a 3") と同じ形（英大文字以外は %XX）
+        let r = app.clone().oneshot(Request::get("/L/%E7%AE%B1%61%203").body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(r.status(), StatusCode::OK);
+        let html = body(r).await;
+        assert!(html.contains("NE555 &lt;IC&gt;") && html.contains("箱a 3"), "{html}");
+        let r = app.oneshot(Request::get("/l/%E7%AE%B1").body(Body::empty()).unwrap()).await.unwrap();
+        assert!(body(r).await.contains("見つかりません"));
     }
 
     #[tokio::test]
