@@ -149,6 +149,23 @@ impl Bitmap {
             self.px[y * self.w + x] = v;
         }
     }
+    /// 絵をずらす（はみ出した分は捨て、空いた分は白）。読む向きで dx は + で右、dy は + で下。
+    /// 印刷位置の調整（オフセット）に使う
+    pub fn shifted(&self, dx: i32, dy: i32) -> Bitmap {
+        if dx == 0 && dy == 0 {
+            return self.clone();
+        }
+        let mut o = Bitmap::new(self.w, self.h);
+        for y in 0..self.h {
+            for x in 0..self.w {
+                let (nx, ny) = (x as i64 + dx as i64, y as i64 + dy as i64);
+                if self.get(x, y) && nx >= 0 && ny >= 0 {
+                    o.set(nx as usize, ny as usize, true);
+                }
+            }
+        }
+        o
+    }
     pub fn fill_rect(&mut self, x: usize, y: usize, w: usize, h: usize) {
         for yy in y..(y + h).min(self.h) {
             for xx in x..(x + w).min(self.w) {
@@ -233,7 +250,7 @@ pub fn hex(b: &[u8]) -> String {
 /// "1f 11 08" / "1F1108" を読む
 pub fn parse_hex(s: &str) -> Option<Vec<u8>> {
     let t: String = s.chars().filter(|c| c.is_ascii_hexdigit()).collect();
-    if t.is_empty() || t.len() % 2 != 0 {
+    if t.is_empty() || !t.len().is_multiple_of(2) {
         return None;
     }
     (0..t.len())
@@ -245,6 +262,19 @@ pub fn parse_hex(s: &str) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shifted_moves_and_crops() {
+        let mut b = Bitmap::new(10, 4);
+        b.set(0, 0, true);
+        b.set(9, 3, true);
+        let r = b.shifted(2, 1);
+        assert!(r.get(2, 1));
+        assert!(!r.get(0, 0));
+        assert_eq!(r.px.iter().filter(|&&p| p).count(), 1, "右下ははみ出して消える");
+        assert!(b.shifted(-1, 0).get(8, 3));
+        assert_eq!(b.shifted(0, 0), b);
+    }
 
     #[test]
     fn density_bytes() {

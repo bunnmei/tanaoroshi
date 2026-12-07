@@ -408,3 +408,423 @@ header .sync[disabled] {
   margin: 8px 0;
   padding-left: 20px;
 }
+
+/* ---------- 画面の切り替え ---------- */
+[hidden] {
+  display: none !important;
+}
+header .tabs {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--btn);
+}
+header .tabs button {
+  border: none;
+  background: transparent;
+  padding: 4px 14px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+header .tabs button.on {
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+/* ---------- ラベル作成 ---------- */
+main.designer {
+  grid-template-columns: 220px minmax(0, 1fr) 290px;
+}
+.designer h3 {
+  margin: 14px 0 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+.designer h3:first-child {
+  margin-top: 0;
+}
+.designer h4 {
+  margin: 16px 0 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.designer .hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+.designer .spacer {
+  flex: 1;
+}
+.d-left,
+.d-props {
+  padding: 12px;
+  overflow: auto;
+  background: var(--panel);
+  min-height: 0;
+}
+.d-left {
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.d-props {
+  border-left: 1px solid var(--line);
+}
+.d-add {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.d-add button {
+  text-align: left;
+  padding: 8px 10px;
+}
+.d-add button b {
+  display: inline-block;
+  width: 1.4em;
+  text-align: center;
+  color: var(--accent);
+}
+.d-layers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  max-height: 240px;
+  overflow: auto;
+}
+.d-layers li {
+  display: flex;
+  gap: 8px;
+  padding: 6px 8px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--line);
+}
+.d-layers li:last-child {
+  border-bottom: none;
+}
+.d-layers li:hover {
+  background: var(--row-hover);
+}
+.d-layers li.current {
+  background: var(--row-current);
+}
+.d-layers li.empty {
+  color: var(--faint);
+  cursor: default;
+}
+.d-layers .kind {
+  width: 1.4em;
+  text-align: center;
+  color: var(--accent);
+}
+.d-layers .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.d-tpl-row {
+  display: flex;
+  gap: 6px;
+}
+.d-tpl-row input {
+  flex: 1;
+  min-width: 0;
+}
+button.link {
+  border: none;
+  background: none;
+  color: var(--muted);
+  padding: 2px 0;
+  text-align: left;
+  font-size: 0.85rem;
+}
+.d-center {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.d-toolbar,
+.d-bottom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  flex-wrap: wrap;
+}
+.d-toolbar {
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.d-toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+#d-len {
+  width: 80px;
+}
+.d-stage-wrap {
+  flex: 1;
+  min-height: 200px;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    repeating-conic-gradient(var(--line) 0% 25%, transparent 0% 50%) 0 0 / 20px 20px,
+    var(--bg);
+}
+.d-stage-wrap.drop {
+  outline: 3px dashed var(--accent);
+  outline-offset: -8px;
+}
+.d-stage {
+  display: block;
+  flex: none;
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.15),
+    0 6px 20px rgba(0, 0, 0, 0.18);
+  touch-action: none;
+}
+.d-bottom {
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.d-actual-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+}
+.d-actual {
+  height: 12mm;
+  image-rendering: pixelated;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+#d-copies {
+  width: 64px;
+}
+button.big {
+  padding: 9px 26px;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.d-center > .hint {
+  margin: 0;
+  padding: 0 14px 10px;
+  background: var(--panel);
+}
+.d-props .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.d-props .field > span {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.d-props .field small,
+.d-props .geometry small {
+  color: var(--faint);
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+.d-props textarea {
+  resize: vertical;
+}
+.d-props .checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.d-props .checks .check {
+  color: var(--text);
+}
+.d-props .row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.d-props .filename {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.d-props .row4 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+.d-props .mini {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.d-props .mini input {
+  width: 100%;
+  padding: 4px 4px;
+}
+.d-props .align-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-top: 8px;
+}
+.d-props .align-grid button {
+  padding: 4px 0;
+}
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  width: fit-content;
+}
+.segmented button {
+  border: none;
+  border-radius: 0;
+  padding: 4px 16px;
+}
+.segmented button.on {
+  background: var(--accent);
+  color: #fff;
+}
+.d-props .warn {
+  color: var(--red);
+  background: var(--minus-bg);
+  padding: 8px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+button.danger {
+  color: var(--red);
+}
+.d-props ul.keys {
+  padding-left: 18px;
+}
+
+/* ---------- 印刷位置の調整 ---------- */
+dialog#settings {
+  max-height: 90vh;
+  overflow: auto;
+}
+fieldset.offset {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px 12px;
+  margin: 8px 0;
+}
+fieldset.offset legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+fieldset.offset .hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 4px 0 8px;
+}
+.offset-row {
+  display: flex;
+  gap: 12px;
+}
+.offset-row label {
+  flex: 1;
+}
+.offset-row input {
+  width: 100%;
+}
+
+/* ---------- 保管場所 ---------- */
+.loc-row {
+  display: flex;
+  gap: 6px;
+}
+.loc-row select {
+  flex: 1;
+  min-width: 0;
+}
+.loc-row button {
+  padding: 4px 10px;
+}
+.loc-list {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  max-height: 50vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.loc-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.loc-list li:last-child {
+  border-bottom: none;
+}
+.loc-list li.empty {
+  color: var(--faint);
+}
+.loc-list input {
+  flex: 1;
+  min-width: 0;
+}
+.loc-list .count {
+  color: var(--muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  min-width: 3.5em;
+  text-align: right;
+}
+.loc-list button {
+  padding: 4px 8px;
+}
+.loc-list button.danger.on {
+  background: var(--minus-bg);
+}
+.loc-add {
+  display: flex;
+  gap: 6px;
+}
+.loc-add input {
+  flex: 1;
+}
+#locations {
+  width: 520px;
+}
+#locations .actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.loc-list button.on:not(.danger) {
+  background: var(--accent);
+  color: #fff;
+}
+#loc-label {
+  margin-top: 10px;
+}

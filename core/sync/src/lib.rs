@@ -13,10 +13,12 @@ use std::process::Command;
 pub const BRANCH: &str = "main";
 const PARTS_FILE: &str = "parts.json";
 const LOGS_FILE: &str = "stock_log.json";
+const LOCATIONS_FILE: &str = "locations.json";
 const README: &str = "# Tanaoroshi のデータ\n\n\
 Tanaoroshi（電子パーツの在庫管理アプリ）が同期に使うリポジトリです。アプリが書き換えるので、手で編集しないでください。\n\n\
 - `parts.json` … パーツ（ID はラベルの QR と対応）\n\
-- `stock_log.json` … 在庫の増減の記録\n";
+- `stock_log.json` … 在庫の増減の記録\n\
+- `locations.json` … 保管場所の一覧（並び順）\n";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -138,12 +140,17 @@ impl Repo {
         let parts = serde_json::from_str(&std::fs::read_to_string(p)?)?;
         let l = self.dir.join(LOGS_FILE);
         let logs = if l.exists() { serde_json::from_str(&std::fs::read_to_string(l)?)? } else { Vec::new() };
-        Ok(Some(Snapshot { parts, logs }))
+        let loc = self.dir.join(LOCATIONS_FILE);
+        let locations = if loc.exists() { Some(serde_json::from_str(&std::fs::read_to_string(loc)?)?) } else { None };
+        Ok(Some(Snapshot { parts, logs, locations }))
     }
 
     fn write_files(&self, s: &Snapshot) -> Result<()> {
         std::fs::write(self.dir.join(PARTS_FILE), serde_json::to_string_pretty(&s.parts)? + "\n")?;
         std::fs::write(self.dir.join(LOGS_FILE), serde_json::to_string_pretty(&s.logs)? + "\n")?;
+        if let Some(l) = &s.locations {
+            std::fs::write(self.dir.join(LOCATIONS_FILE), serde_json::to_string_pretty(l)? + "\n")?;
+        }
         let readme = self.dir.join("README.md");
         if !readme.exists() {
             std::fs::write(readme, README)?;
@@ -227,7 +234,11 @@ impl Repo {
     fn snapshot_at(&self, rev: &str) -> Result<Snapshot> {
         let parts = self.git(&["show", &format!("{rev}:{PARTS_FILE}")]).unwrap_or_else(|_| "[]".into());
         let logs = self.git(&["show", &format!("{rev}:{LOGS_FILE}")]).unwrap_or_else(|_| "[]".into());
-        Ok(Snapshot { parts: serde_json::from_str(&parts)?, logs: serde_json::from_str(&logs)? })
+        let locations = match self.git(&["show", &format!("{rev}:{LOCATIONS_FILE}")]) {
+            Ok(t) => Some(serde_json::from_str(&t)?),
+            Err(_) => None,
+        };
+        Ok(Snapshot { parts: serde_json::from_str(&parts)?, logs: serde_json::from_str(&logs)?, locations })
     }
 
     /// 食い違いを片付ける。
@@ -339,6 +350,32 @@ mod tests {
             o => panic!("{o:?}"),
         }
         assert_eq!(db_a.get(1).unwrap().qty, 7);
+    }
+
+    #[test]
+    fn locations_sync_and_old_data_without_them() {
+        let env = Env::new("loc");
+        let (a, b) = (env.pc("a"), env.pc("b"));
+        let db_a = db_with(&["抵抗"]);
+        db_a.location_add("箱A").unwrap();
+        db_a.location_add("箱B").unwrap();
+        a.sync(&db_a.export_all().unwrap(), "a").unwrap();
+        assert!(a.dir().join("locations.json").exists());
+        let mut db_b = Db::open_in_memory().unwrap();
+        match b.sync(&db_b.export_all().unwrap(), "b").unwrap() {
+            Outcome::Pulled { snapshot } => db_b.replace_all(&snapshot).unwrap(),
+            o => panic!("{o:?}"),
+        }
+        let names: Vec<_> = db_b.locations().unwrap().into_iter().map(|l| l.name).collect();
+        assert_eq!(names, vec!["箱A", "箱B"]);
+
+        // locations.json の無い古いデータ → パーツの場所から一覧を作る
+        let mut db_c = Db::open_in_memory().unwrap();
+        let mut old = db_a.export_all().unwrap();
+        old.locations = None;
+        old.parts[0].location = "棚1".into();
+        db_c.replace_all(&old).unwrap();
+        assert_eq!(db_c.locations().unwrap()[0].name, "棚1");
     }
 
     #[test]

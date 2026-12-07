@@ -6,10 +6,13 @@
 使い方: https://bunnmei.github.io/tanaoroshi/
 
 - Q30 に Bluetooth LE で直接印刷（12×30 / 12×40 mm、QR ＋文字 4 行、まとめ印刷）
+- 保管場所は自分で作る一覧からプルダウンで選ぶ（追加・名前変更・並べ替え）。場所のラベルも印刷でき、QR を読むとそこのパーツ一覧が出る
+- ラベル作成画面：文字・QR・画像（SVG / PNG）・枠や線を自由に置いて印刷（見たままの 1bit プレビュー、テンプレート保存）
+- 印刷位置の調整（確認用ラベルで ±4 mm）。ずらして印刷できなくなった端は避けて描く
 - スマホにアプリ不要。QR の URL を開くと `−1` `+1`「使う」「補充」で在庫を変更、PC の画面にすぐ反映
 - 分類は回路図の記号（R C L D Q U J SW Y F K M）＋ H 機構部品 / W 電線 / X 消耗品 / FIL フィラメント
 - 増減の記録、最低数量を下回ると赤表示、アーカイブ（消さずに隠す）、ライト / ダーク
-- Android アプリ（任意）：アプリ内のカメラでラベルを続けて読み、検索・在庫 ±（登録は PC）。QR からは ID だけ使うので PC の IP が変わっても使える
+- Android アプリ（任意）：アプリ内のカメラでラベルを続けて読み、検索・在庫 ±（登録は PC）。パーツの QR からは ID、場所の QR からは名前だけ使うので PC の IP が変わっても使える
 - 別の PC と同期：在庫を自分の git リポジトリ（GitHub の非公開リポジトリなど）に JSON で置き、起動時・終了時・ボタンで同期
 
 ## 構成
@@ -18,10 +21,13 @@
 core/printer/   Q30（D30 系）のプロトコルと BLE（bluer / BlueZ）
 core/label/     ラベル画像（QR ＋文字）を 1bit で作る
 core/inventory/ 在庫 DB（SQLite）
-core/web/       スマホ用のページと API（axum、0.0.0.0:8080）
-core/sync/      git リポジトリとの同期（parts.json / stock_log.json）
+core/web/       スマホ用のページ（/p/<ID>・/L/<場所>）と API（axum、0.0.0.0:8080）
+core/sync/      git リポジトリとの同期（parts.json / stock_log.json / locations.json）
 src-tauri/      デスクトップアプリ（上をまとめる）
+  src/           lib.rs（起動・コマンドの登録）、settings / parts / labels / printer / server / syncing.rs
 ui/             画面（フレームワークなしの TypeScript）
+  src/           main.ts 在庫画面、locations.ts 保管場所の一覧、preview.ts ラベルのプレビュー、dom.ts 共通の部品
+  src/designer/  ラベル作成画面（描画は Canvas → 1bit、print_bitmap コマンドで印刷）
 tools/q30/      Q30 のデバッグ CLI
 android/        Android アプリ（Kotlin / Compose / CameraX / ML Kit）
 docs/           GitHub Pages
@@ -51,6 +57,10 @@ cd android
 
 使う API は PC の `/api/info`・`/api/parts?q=`・`/api/parts/{id}`・`POST /api/parts/{id}/adjust`。Android 17（targetSdk 37）では LAN の PC につなぐのに `ACCESS_LOCAL_NETWORK` の実行時の許可が要る（無いと接続がタイムアウトする）。
 
+### 日本語入力（Wayland）
+
+Wayland で `GTK_IM_MODULE=fcitx`（または ibus）だと、WebKitGTK で変換中の文字が見えず「＿」も打てない。アプリは起動時に `GTK_IM_MODULE=wayland` に切り替える（`src-tauri/src/main.rs`。`TANAOROSHI_KEEP_IM=1` で切り替えない）。
+
 ### 同期のしくみ
 
 `core/sync` は PC に入っている `git` コマンドを使います（認証も PC の設定まかせ。パスワードの入力待ちにはしない）。
@@ -69,6 +79,7 @@ cargo run -p q30 -- info                    # FW・電池・シリアル・用�
 cargo run -p q30 -- listen --poll           # 用紙の有無の変化を見る
 cargo run -p q30 -- print-test arrow        # 向き・寸法の確認用の柄
 cargo run -p q30 -- print-label --label 12x30 --id 1 --line 抵抗 --line 10k --preview out.png
+cargo run -p q30 -- print-label --label 12x40 --big --qr "HTTP://192.168.0.10:8080/L/A-1" --line A-1 --offset-x=-16  # 場所ラベル（位置の調整つき）
 cargo run -p q30 -- -v raw "1f 11 08"       # 生のコマンドを送る（-v で送受信を表示）
 ```
 
@@ -79,6 +90,7 @@ cargo run -p q30 -- -v raw "1f 11 08"       # 生のコマンドを送る（-v �
 - 印刷は `1B 40 1D 76 30 00 wL wH hL hH` ＋ 1bit ラスタ（幅 96 ドット、90° 時計回りに回す）＋ `1B 64 00`
 - 問い合わせ `1F 11 xx` → 通知 `1A <type> <value>`。用紙の有無は変わると自分から通知してくる。カバーのセンサーはない
 - 濃度のコマンドは効かない。薄いときは給電を見直す（PC の USB では電流が足りない）
+- 頭出しの位置は個体で少しずれる。設定の `offset_x/offset_y`（ドット）で絵をずらし、ずらして切れる端には描かない（`label::Spec::with_offset`）
 
 ## リリースの手順
 

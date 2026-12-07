@@ -1,9 +1,10 @@
 import { listen } from "@tauri-apps/api/event";
 import { api, type Category, type Part, type Theme, type PartInput, type PrintProgress, type Settings, type StockLog, type SyncResult } from "./api";
-import { categoryOptions, emptyInput, hintsFor, logLabel, parseDelta, signed, unpackBits } from "./format";
-
-const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) =>
-  root.querySelector(sel) as T;
+import { designerSettingsChanged, initDesigner, showDesigner } from "./designer/view";
+import { $, el, onTextInput } from "./dom";
+import { fillLocationSelect, initLocations, loadLocations, openLocations } from "./locations";
+import { drawPreview } from "./preview";
+import { categoryOptions, emptyInput, hintsFor, logLabel, parseDelta, signed } from "./format";
 
 const state = {
   parts: [] as Part[],
@@ -35,19 +36,6 @@ async function run<T>(f: () => Promise<T>): Promise<T | undefined> {
     toast(String(e), true);
     return undefined;
   }
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  props: Partial<HTMLElementTagNameMap[K]> & { class?: string } = {},
-  ...children: (Node | string)[]
-): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  const { class: cls, ...rest } = props;
-  if (cls) e.className = cls;
-  Object.assign(e, rest);
-  e.append(...children);
-  return e;
 }
 
 // ---------- 一覧 ----------
@@ -116,7 +104,7 @@ const FIELDS: { key: keyof PartInput; label: string; type?: string; list?: strin
   { key: "category", label: "分類" },
   { key: "value", label: "値" },
   { key: "package", label: "パッケージ", list: "dl-package" },
-  { key: "location", label: "保管場所", list: "dl-location" },
+  { key: "location", label: "保管場所" },
   { key: "qty", label: "数量", type: "number" },
   { key: "min_qty", label: "最低数量", type: "number" },
   { key: "datasheet_url", label: "データシート URL", wide: true },
@@ -147,6 +135,14 @@ function renderForm(input: PartInput, part: Part | null): HTMLFormElement {
       sel.value = input.category;
       sel.onchange = () => applyHints(form, sel.value);
       form.append(el("label", {}, f.label, sel));
+      continue;
+    }
+    if (f.key === "location") {
+      const sel = el("select", { name: "location", class: "loc-select" });
+      fillLocationSelect(sel, input.location);
+      const edit = el("button", { type: "button", title: "場所の一覧を追加・編集" }, "編集");
+      edit.onclick = () => openLocations();
+      form.append(el("label", {}, f.label, el("div", { class: "loc-row" }, sel, edit)));
       continue;
     }
     const inp = el("input", { name: f.key, value: String(input[f.key]), type: f.type ?? "text" });
@@ -248,17 +244,7 @@ function renderLogs(logs: StockLog[]): HTMLElement {
 
 async function renderPreview(canvas: HTMLCanvasElement, qrText: HTMLElement, id: number) {
   const pv = await run(() => api.preview(id));
-  if (!pv) return;
-  const px = unpackBits(pv.w, pv.h, pv.bits);
-  const s = 3; // 拡大
-  canvas.width = pv.w * s;
-  canvas.height = pv.h * s;
-  const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "#111";
-  for (let y = 0; y < pv.h; y++) for (let x = 0; x < pv.w; x++) if (px[y * pv.w + x]) ctx.fillRect(x * s, y * s, s, s);
-  qrText.textContent = pv.qr;
+  if (pv) drawPreview(canvas, qrText, pv);
 }
 
 function renderLabelBox(part: Part): HTMLElement {
@@ -305,16 +291,24 @@ async function openPart(id: number | null) {
 
 // ---------- 印刷 ----------
 
-async function printIds(ids: number[], copies = 1) {
-  if (state.printing) return;
+/** 印刷中の表示をして f を実行する（二重に印刷しない）。ほかの印刷中なら何もせず undefined */
+async function printing<T>(text: string, f: () => Promise<T>): Promise<T | undefined> {
+  if (state.printing) return undefined;
   state.printing = true;
   updateSelectionUi();
-  setPrinter("busy", `印刷中… 0/${ids.length}`);
-  const n = await run(() => api.print(ids, copies));
-  state.printing = false;
-  updateSelectionUi();
+  setPrinter("busy", text);
+  try {
+    return await run(f);
+  } finally {
+    state.printing = false;
+    updateSelectionUi();
+    await refreshPrinter();
+  }
+}
+
+async function printIds(ids: number[], copies = 1) {
+  const n = await printing(`印刷中… 0/${ids.length}`, () => api.print(ids, copies));
   if (n !== undefined) toast(`${n} 種類 × ${copies} 枚を印刷しました`);
-  await refreshPrinter();
 }
 
 // ---------- プリンタ ----------
@@ -352,12 +346,12 @@ async function refreshSuggestions() {
   if (!s) return;
   const fill = (id: string, xs: string[]) => $(id).replaceChildren(...xs.map((v) => el("option", { value: v })));
   fill("#dl-package", s.packages);
-  fill("#dl-location", s.locations);
 }
 
 async function refreshServer() {
   const [info, s] = await Promise.all([api.serverInfo(), api.settingsGet()]);
   state.settings = s;
+  designerSettingsChanged();
   applyTheme(s.theme);
   const url = $("#server-url");
   if (info.error) {
@@ -380,16 +374,18 @@ function openSettings() {
   (f.elements.namedItem("printer_addr") as HTMLInputElement).value = s.printer_addr;
   (f.elements.namedItem("theme") as HTMLSelectElement).value = s.theme;
   (f.elements.namedItem("sync_url") as HTMLInputElement).value = s.sync_url;
+  (f.elements.namedItem("offset_x") as HTMLInputElement).value = String(s.offset_x / 8);
+  (f.elements.namedItem("offset_y") as HTMLInputElement).value = String(s.offset_y / 8);
   $("#lan-ip").textContent = s.lan_ip;
   void api.dataDir().then((d) => ($("#data-dir").textContent = d));
   dlg.showModal();
 }
 
-async function saveSettings() {
-  const f = $<HTMLFormElement>("#settings-form");
-  const fd = new FormData(f);
-  const s = await run(() =>
-    api.settingsSet({
+/** 設定画面の入力から Settings を作る */
+function settingsFromForm(): Settings {
+  const fd = new FormData($<HTMLFormElement>("#settings-form"));
+  const dots = (k: string) => Math.round((parseFloat(String(fd.get(k) ?? "0")) || 0) * 8);
+  return {
       base_url: String(fd.get("base_url") ?? ""),
       label_size: String(fd.get("label_size") ?? "12x30"),
       port: parseInt(String(fd.get("port") ?? "8080"), 10) || 8080,
@@ -397,11 +393,17 @@ async function saveSettings() {
       lan_ip: "",
       theme: String(fd.get("theme") ?? "system") as Theme,
       sync_url: String(fd.get("sync_url") ?? ""),
-    }),
-  );
+      offset_x: dots("offset_x"),
+      offset_y: dots("offset_y"),
+  };
+}
+
+async function saveSettings() {
+  const s = await run(() => api.settingsSet(settingsFromForm()));
   if (s) {
     const urlChanged = s.sync_url !== state.settings?.sync_url;
     state.settings = s;
+    designerSettingsChanged();
     applyTheme(s.theme);
     toast("設定を保存しました");
     await refreshServer();
@@ -458,14 +460,30 @@ async function resolveConflict(keep: "local" | "remote") {
   }
 }
 
+// ---------- 画面の切り替え ----------
+
+function showView(name: string) {
+  for (const b of document.querySelectorAll<HTMLButtonElement>("header .tabs button")) {
+    b.classList.toggle("on", b.dataset.view === name);
+  }
+  $("#view-parts").hidden = name !== "parts";
+  $("#view-designer").hidden = name !== "designer";
+  showDesigner(name === "designer");
+  localStorage.setItem("view", name);
+}
+
 // ---------- 起動 ----------
 
 function wire() {
+  for (const b of document.querySelectorAll<HTMLButtonElement>("header .tabs button")) {
+    b.onclick = () => showView(b.dataset.view ?? "parts");
+  }
   let t = 0;
-  $("#search").oninput = () => {
+  // 日本語の変換中は検索しない（確定したら検索）
+  onTextInput($<HTMLInputElement>("#search"), () => {
     clearTimeout(t);
     t = window.setTimeout(refreshList, 200);
-  };
+  });
   $("#show-archived").onchange = refreshList;
   $("#new-part").onclick = () => openPart(null);
   $<HTMLInputElement>("#select-all").onchange = (e) => {
@@ -484,6 +502,24 @@ function wire() {
     showPrinter(undefined);
   };
   $("#open-settings").onclick = openSettings;
+  $("#d-offset").onclick = () => {
+    openSettings();
+    document.querySelector("#settings fieldset.offset")?.scrollIntoView({ block: "center" });
+  };
+  $("#print-calibration").onclick = async () => {
+    // いま入れている調整で印刷する（設定も保存）
+    const s = await run(() => api.settingsSet(settingsFromForm()));
+    if (!s) return;
+    state.settings = s;
+    designerSettingsChanged();
+    if (state.printing) return;
+    state.printing = true;
+    setPrinter("busy", "確認用を印刷中…");
+    const n = await run(() => api.printCalibration());
+    state.printing = false;
+    if (n !== undefined) toast("確認用を印刷しました（調整は保存済み）");
+    await refreshPrinter();
+  };
   $("#sync").onclick = () => syncNow();
   $<HTMLDialogElement>("#conflict").onclose = () => {
     const v = $<HTMLDialogElement>("#conflict").returnValue;
@@ -494,7 +530,7 @@ function wire() {
     if ($<HTMLDialogElement>("#settings").returnValue === "save") void saveSettings();
   };
   document.addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === "f") {
+    if ((e.ctrlKey || e.metaKey) && e.key === "f" && !$("#view-parts").hidden) {
       e.preventDefault();
       $<HTMLInputElement>("#search").focus();
     }
@@ -510,10 +546,12 @@ async function main() {
   });
   await listen<PrintProgress>("print-progress", (ev) => {
     const p = ev.payload;
-    setPrinter("busy", `印刷中… ${p.index + 1}/${p.total}（#${p.id} ${Math.round((p.sent / p.bytes) * 100)}%）`);
+    const pct = Math.round((p.sent / p.bytes) * 100);
+    setPrinter("busy", p.id > 0 ? `印刷中… ${p.index + 1}/${p.total}（#${p.id} ${pct}%）` : `印刷中… ${pct}%`);
   });
   await listen<string>("server-error", () => refreshServer());
   await listen("data-replaced", async () => {
+    await loadLocations();
     await Promise.all([refreshList(), refreshSuggestions()]);
     const cur = state.current;
     if (cur !== null) {
@@ -533,7 +571,17 @@ async function main() {
     void afterSync(ev.payload);
   });
   await listen("sync-busy", () => toast("同期が終わってから、もう一度閉じてください", true));
+  initLocations({ toast, run, print: printing, refreshList });
+  initDesigner({
+    toast,
+    run,
+    print: printing,
+    offsetX: () => state.settings?.offset_x ?? 0,
+    defaultLenMm: () => parseInt(state.settings?.label_size.split("x")[1] ?? "30", 10) || 30,
+  });
+  showView(localStorage.getItem("view") === "designer" ? "designer" : "parts");
   state.categories = (await run(() => api.categories())) ?? [];
+  await loadLocations();
   await Promise.all([refreshList(), refreshSuggestions(), refreshServer()]);
   showSyncButton();
   await syncNow(true); // 起動時に最新を取得

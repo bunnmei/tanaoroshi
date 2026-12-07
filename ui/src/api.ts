@@ -38,6 +38,9 @@ export interface Settings {
   lan_ip: string;
   theme: Theme;
   sync_url: string;
+  /** 印刷位置の調整（ドット） */
+  offset_x: number;
+  offset_y: number;
 }
 
 export type SyncKind = "off" | "up_to_date" | "pushed" | "pulled" | "push_failed" | "conflict";
@@ -88,6 +91,12 @@ export interface PrintProgress {
   bytes: number;
 }
 
+export interface Location {
+  name: string;
+  /** この場所のパーツの数（アーカイブ含む） */
+  count: number;
+}
+
 export const api = {
   settingsGet: () => invoke<Settings>("settings_get"),
   settingsSet: (s: Settings) => invoke<Settings>("settings_set", { s }),
@@ -97,7 +106,7 @@ export const api = {
   update: (id: number, input: PartInput) => invoke<Part>("part_update", { id, input }),
   adjust: (id: number, delta: number, reason: string) => invoke<Part>("part_adjust", { id, delta, reason }),
   archive: (id: number, archived: boolean) => invoke<Part>("part_archive", { id, archived }),
-  suggestions: () => invoke<{ categories: string[]; packages: string[]; locations: string[] }>("suggestions"),
+  suggestions: () => invoke<{ packages: string[] }>("suggestions"),
   categories: () => invoke<Category[]>("categories"),
   preview: (id: number) => invoke<Preview>("label_preview", { id }),
   printerConnect: (address?: string) => invoke<PrinterStatus>("printer_connect", { address: address ?? null }),
@@ -109,4 +118,16 @@ export const api = {
   syncResolve: (keep: "local" | "remote") => invoke<SyncResult>("sync_resolve", { keep }),
   dataDir: () => invoke<string>("data_dir"),
   quit: () => invoke<void>("app_quit"),
+  qrMatrix: (text: string, ec: string) => invoke<{ size: number; modules: number[] }>("qr_matrix", { text, ec }),
+  locations: () => invoke<Location[]>("locations_list"),
+  locationAdd: (name: string) => invoke<Location[]>("location_add", { name }),
+  locationRename: (old: string, newName: string) => invoke<number>("location_rename", { old, new: newName }),
+  locationRemove: (name: string) => invoke<void>("location_remove", { name }),
+  locationPreview: (name: string, lenMm: number) => invoke<Preview>("location_preview", { name, lenMm }),
+  printLocations: (names: string[], copies: number, lenMm: number) =>
+    invoke<number>("print_location_labels", { names, copies, lenMm }),
+  locationsReorder: (names: string[]) => invoke<void>("locations_reorder", { names }),
+  printCalibration: () => invoke<number>("print_calibration"),
+  printBitmap: (w: number, h: number, bits: number[], copies: number) =>
+    invoke<number>("print_bitmap", { w, h, bits, copies }),
 };

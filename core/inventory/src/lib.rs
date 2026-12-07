@@ -60,6 +60,10 @@ pub enum Error {
     Negative { have: i64, delta: i64 },
     #[error("名前を入れてください")]
     EmptyName,
+    #[error("「{0}」はもう一覧にあります")]
+    Duplicate(String),
+    #[error("「{0}」は一覧にありません")]
+    NoLocation(String),
 }
 pub type Result<T> = std::result::Result<T, Error>;
 
@@ -144,7 +148,19 @@ CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS locations (
+    name TEXT PRIMARY KEY,
+    sort INTEGER NOT NULL DEFAULT 0
+);
 "#;
+
+/// 保管場所の一覧の 1 行
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Location {
+    pub name: String,
+    /// この場所のパーツの数（アーカイブ含む）
+    pub count: i64,
+}
 
 const PART_COLS: &str = "id, name, category, value, package, location, qty, min_qty, datasheet_url, notes, archived, created_at, updated_at";
 
@@ -184,7 +200,99 @@ impl Db {
     fn init(conn: Connection) -> Result<Db> {
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.execute_batch(SCHEMA)?;
-        Ok(Db { conn })
+        let db = Db { conn };
+        // 初めてだけ、いま使われている場所から一覧を作る（全部消したあとで復活しないように印を付ける）
+        if db.setting("locations_seeded")?.is_none() {
+            db.seed_locations()?;
+            db.set_setting("locations_seeded", "1")?;
+        }
+        Ok(db)
+    }
+
+    /// パーツで使われている場所のうち、一覧にないものを後ろに足す
+    fn seed_locations(&self) -> Result<()> {
+        self.conn.execute(
+            "INSERT OR IGNORE INTO locations (name, sort)
+             SELECT location, (SELECT COALESCE(MAX(sort), 0) FROM locations) + ROW_NUMBER() OVER (ORDER BY location)
+             FROM (SELECT DISTINCT location FROM parts WHERE location <> '')",
+            [],
+        )?;
+        Ok(())
+    }
+
+    // ---------- 保管場所の一覧 ----------
+
+    pub fn locations(&self) -> Result<Vec<Location>> {
+        let mut st = self.conn.prepare(
+            "SELECT l.name, (SELECT COUNT(*) FROM parts p WHERE p.location = l.name)
+             FROM locations l ORDER BY l.sort, l.name",
+        )?;
+        let rows = st.query_map([], |r| Ok(Location { name: r.get(0)?, count: r.get(1)? }))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    fn location_names(&self) -> Result<Vec<String>> {
+        Ok(self.locations()?.into_iter().map(|l| l.name).collect())
+    }
+
+    /// 末尾に足す
+    pub fn location_add(&self, name: &str) -> Result<()> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(Error::EmptyName);
+        }
+        let n = self.conn.execute(
+            "INSERT OR IGNORE INTO locations (name, sort) VALUES (?1, (SELECT COALESCE(MAX(sort), 0) + 1 FROM locations))",
+            [name],
+        )?;
+        if n == 0 {
+            return Err(Error::Duplicate(name.into()));
+        }
+        Ok(())
+    }
+
+    /// 名前を変える。その場所のパーツもまとめて書き換える。戻り値は書き換えたパーツの数
+    pub fn location_rename(&mut self, old: &str, new: &str) -> Result<usize> {
+        let new = new.trim();
+        if new.is_empty() {
+            return Err(Error::EmptyName);
+        }
+        if old == new {
+            return Ok(0);
+        }
+        let tx = self.conn.transaction()?;
+        let exists: bool = tx.query_row("SELECT COUNT(*) FROM locations WHERE name = ?1", [new], |r| r.get::<_, i64>(0))? > 0;
+        if exists {
+            return Err(Error::Duplicate(new.into()));
+        }
+        if tx.execute("UPDATE locations SET name = ?2 WHERE name = ?1", params![old, new])? == 0 {
+            return Err(Error::NoLocation(old.into()));
+        }
+        let n = tx.execute(
+            "UPDATE parts SET location = ?2, updated_at = strftime('%Y-%m-%d %H:%M:%S','now','localtime') WHERE location = ?1",
+            params![old, new],
+        )?;
+        tx.commit()?;
+        Ok(n)
+    }
+
+    /// 一覧から外す（パーツの場所の値はそのまま）
+    pub fn location_remove(&self, name: &str) -> Result<()> {
+        if self.conn.execute("DELETE FROM locations WHERE name = ?1", [name])? == 0 {
+            return Err(Error::NoLocation(name.into()));
+        }
+        Ok(())
+    }
+
+    /// 並び順をこの順にする（入っていない名前は後ろのまま）
+    pub fn locations_reorder(&mut self, names: &[String]) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        tx.execute("UPDATE locations SET sort = sort + 100000", [])?;
+        for (i, n) in names.iter().enumerate() {
+            tx.execute("UPDATE locations SET sort = ?2 WHERE name = ?1", params![n, i as i64])?;
+        }
+        tx.commit()?;
+        Ok(())
     }
 
     /// 検索。空なら全件。名前・分類・値・パッケージ・場所・メモ・"#ID" に部分一致。
@@ -384,7 +492,7 @@ impl Db {
                 })
             })?
             .collect::<rusqlite::Result<_>>()?;
-        Ok(Snapshot { parts, logs })
+        Ok(Snapshot { parts, logs, locations: Some(self.location_names()?) })
     }
 
     /// 中身をすべて `s` に置き換える（ID・日時もそのまま）。設定は残す。
@@ -393,6 +501,10 @@ impl Db {
         let tx = self.conn.transaction()?;
         tx.execute("DELETE FROM stock_log", [])?;
         tx.execute("DELETE FROM parts", [])?;
+        tx.execute("DELETE FROM locations", [])?;
+        for (i, n) in s.locations.iter().flatten().enumerate() {
+            tx.execute("INSERT OR IGNORE INTO locations (name, sort) VALUES (?1, ?2)", params![n, i as i64])?;
+        }
         for p in &s.parts {
             tx.execute(
                 &format!("INSERT INTO parts ({PART_COLS}) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)"),
@@ -420,6 +532,10 @@ impl Db {
             )?;
         }
         tx.commit()?;
+        // 場所の一覧が無い古い形式のデータなら、パーツから作る
+        if s.locations.is_none() {
+            self.seed_locations()?;
+        }
         Ok(())
     }
 
@@ -440,6 +556,9 @@ impl Db {
 pub struct Snapshot {
     pub parts: Vec<Part>,
     pub logs: Vec<StockLog>,
+    /// 保管場所の一覧（並び順どおり）。None は一覧を持たない古いデータ
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locations: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -559,6 +678,55 @@ mod tests {
         db.backup_to(&path).unwrap();
         assert_eq!(Db::open(&path).unwrap().list("", true).unwrap().len(), 1);
         assert_eq!(db.now_stamp().unwrap().len(), 15);
+    }
+
+    #[test]
+    fn locations_seed_add_rename_remove() {
+        let mut db = Db::open_in_memory().unwrap();
+        // 開いたあとに作ったパーツの場所は、自動では一覧に入らない（初回だけ）
+        db.create(&PartInput { name: "a".into(), location: "箱B".into(), ..Default::default() }).unwrap();
+        assert!(db.locations().unwrap().is_empty());
+        db.location_add("箱A").unwrap();
+        db.location_add(" 箱B ").unwrap();
+        assert!(matches!(db.location_add("箱A"), Err(Error::Duplicate(_))));
+        assert!(matches!(db.location_add("  "), Err(Error::EmptyName)));
+        let l = db.locations().unwrap();
+        assert_eq!(l, vec![Location { name: "箱A".into(), count: 0 }, Location { name: "箱B".into(), count: 1 }]);
+
+        // 名前を変えるとパーツも変わる
+        assert_eq!(db.location_rename("箱B", "引出し1").unwrap(), 1);
+        assert_eq!(db.get(1).unwrap().location, "引出し1");
+        assert!(matches!(db.location_rename("引出し1", "箱A"), Err(Error::Duplicate(_))));
+
+        // 並べ替え
+        db.locations_reorder(&["引出し1".into(), "箱A".into()]).unwrap();
+        assert_eq!(db.locations().unwrap()[0].name, "引出し1");
+
+        // 外してもパーツの値は残る
+        db.location_remove("引出し1").unwrap();
+        assert_eq!(db.get(1).unwrap().location, "引出し1");
+        assert_eq!(db.locations().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn locations_seeded_once_from_parts() {
+        let dir = std::env::temp_dir().join(format!("inv-loc-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("l.db");
+        let _ = std::fs::remove_file(&path);
+        {
+            let mut db = Db::open(&path).unwrap();
+            // 印を消して「古い DB」を作る
+            db.conn.execute("DELETE FROM settings", []).unwrap();
+            db.create(&PartInput { name: "a".into(), location: "箱2".into(), ..Default::default() }).unwrap();
+            db.create(&PartInput { name: "b".into(), location: "箱1".into(), ..Default::default() }).unwrap();
+        }
+        let db = Db::open(&path).unwrap();
+        let names: Vec<_> = db.locations().unwrap().into_iter().map(|l| l.name).collect();
+        assert_eq!(names, vec!["箱1", "箱2"]);
+        db.location_remove("箱1").unwrap();
+        drop(db);
+        assert_eq!(Db::open(&path).unwrap().locations().unwrap().len(), 1, "消したものは戻らない");
     }
 
     #[test]
