@@ -47,13 +47,15 @@ pub async fn print_calibration(app: AppHandle, st: State<'_, AppState>) -> CmdRe
     run_jobs(&app, &st, vec![(0, job)], 1).await
 }
 
-/// パーツ → ラベルの内容（名前 / 値 / パッケージ / #ID 場所。空の行は詰める。最大 4 行）
+/// パーツ → ラベルの内容（名前 / 値 / パッケージ / #ID 場所。最大 4 行）
+/// 名前・値は空なら詰める。パッケージは空でも行を残す（空白にして、行が減って中央に寄るのを防ぐ）
 pub fn label_content(p: &Part, base_url: &str) -> label::Content {
-    let mut lines: Vec<String> = [&p.name, &p.value, &p.package]
+    let mut lines: Vec<String> = [&p.name, &p.value]
         .into_iter()
         .filter(|s| !s.trim().is_empty())
         .cloned()
         .collect();
+    lines.push(p.package.trim().to_string());
     lines.push(format!("#{} {}", p.id, p.location).trim().to_string());
     lines.truncate(label::MAX_LINES);
     label::Content { qr: label::part_url(base_url, p.id), lines }
@@ -230,6 +232,9 @@ mod tests {
         assert_eq!(c.qr, "HTTP://192.168.0.10:8080/P/1");
         assert_eq!(c.lines, vec!["NE555", "タイマー", "DIP-8", "#1 箱B-1"]);
         let p2 = db.create(&PartInput { name: "x".into(), ..Default::default() }).unwrap();
-        assert_eq!(label_content(&p2, "http://h").lines, vec!["x", "#2"]);
+        assert_eq!(label_content(&p2, "http://h").lines, vec!["x", "", "#2"]);
+        // パッケージだけ空：その行は空白のまま 4 行
+        let p3 = db.create(&PartInput { name: "左＋右".into(), value: "JoyCon".into(), ..Default::default() }).unwrap();
+        assert_eq!(label_content(&p3, "http://h").lines, vec!["左＋右", "JoyCon", "", "#3"]);
     }
 }
