@@ -116,13 +116,25 @@ pub struct PrintProgress {
     bytes: usize,
 }
 
+/// 通知の中で最後に来た用紙の有無（true＝なし）。古い通知が混ざっていても今の状態を返す
+fn last_paper_out(msgs: &[Vec<u8>]) -> Option<bool> {
+    msgs.iter()
+        .flat_map(|m| proto::parse_notify(m))
+        .filter_map(|n| match n {
+            Notify::PaperOut(out) => Some(out),
+            _ => None,
+        })
+        .last()
+}
+
 /// 描いておいたジョブを順に印刷する。id は進み具合の表示用（ラベル作成画面は 0）
 pub async fn run_jobs(app: &AppHandle, st: &AppState, jobs: Vec<(i64, proto::Job)>, copies: u16) -> CmdResult<usize> {
     let mut g = ensure_connected(st, None).await?;
     let c = g.as_mut().expect("接続済み");
     // 用紙の確認
+    // ロール交換時の「なし→あり」の通知が溜まっていることがあるので、いちばん新しい値で判断する
     if let Ok(msgs) = c.printer.query(Query::Paper, Duration::from_millis(500)).await
-        && msgs.iter().any(|m| proto::parse_notify(m).contains(&Notify::PaperOut(true)))
+        && last_paper_out(&msgs) == Some(true)
     {
         return Err("用紙がありません".into());
     }
@@ -145,9 +157,23 @@ pub async fn run_jobs(app: &AppHandle, st: &AppState, jobs: Vec<(i64, proto::Job
         }
         // 用紙切れの通知が来ていないか
         let msgs = c.printer.collect(Duration::from_millis(200)).await;
-        if msgs.iter().any(|m| proto::parse_notify(m).contains(&Notify::PaperOut(true))) {
+        if last_paper_out(&msgs) == Some(true) {
             return Err(format!("用紙がなくなりました（{}/{total} 枚完了）", index + 1));
         }
     }
     Ok(total)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::last_paper_out;
+
+    #[test]
+    fn paper_uses_latest_notify() {
+        // ロール交換：外した（88）→入れた（89）の順に溜まっていたら「あり」
+        let msgs = vec![vec![0x1A, 0x06, 0x88], vec![0x1A, 0x06, 0x89], vec![0x01, 0x01]];
+        assert_eq!(last_paper_out(&msgs), Some(false));
+        assert_eq!(last_paper_out(&[vec![0x1A, 0x06, 0x88]]), Some(true));
+        assert_eq!(last_paper_out(&[vec![0x01, 0x01]]), None);
+    }
 }
