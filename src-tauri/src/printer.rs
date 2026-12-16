@@ -124,7 +124,7 @@ fn last_paper_out(msgs: &[Vec<u8>]) -> Option<bool> {
             Notify::PaperOut(out) => Some(out),
             _ => None,
         })
-        .last()
+        .next_back()
 }
 
 /// 描いておいたジョブを順に印刷する。id は進み具合の表示用（ラベル作成画面は 0）

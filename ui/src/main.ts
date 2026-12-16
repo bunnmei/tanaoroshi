@@ -1,10 +1,10 @@
 import { listen } from "@tauri-apps/api/event";
-import { api, type Category, type Part, type Theme, type PartInput, type PrintProgress, type Settings, type StockLog, type SyncResult } from "./api";
+import { api, type Category, type Part, type Theme, type PartInput, type PrintProgress, type Settings, type StockLog, type SyncResult, type UsbInfo } from "./api";
 import { designerSettingsChanged, initDesigner, showDesigner } from "./designer/view";
 import { $, el, onTextInput } from "./dom";
 import { fillLocationSelect, initLocations, loadLocations, openLocations } from "./locations";
 import { drawPreview } from "./preview";
-import { categoryOptions, emptyInput, hintsFor, logLabel, parseDelta, signed } from "./format";
+import { categoryOptions, emptyInput, hintsFor, logLabel, parseDelta, signed, usbLabel } from "./format";
 
 const state = {
   parts: [] as Part[],
@@ -363,6 +363,23 @@ async function refreshServer() {
   }
 }
 
+function showUsb(u: UsbInfo) {
+  const s = $("#usb-status");
+  const l = usbLabel(u);
+  s.hidden = !l.text;
+  s.textContent = l.text;
+  s.title = l.title;
+  s.className = "usb " + l.cls;
+}
+
+/** スマホで QR を読んだ：在庫の画面に切り替えて、クリックしたときと同じように詳細を出す */
+async function showFromPhone(id: number) {
+  if ($("#view-parts").hidden) showView("parts");
+  await openPart(id);
+  document.querySelector("#parts tbody tr.current")?.scrollIntoView({ block: "nearest" });
+  toast(`スマホで #${id} を読みました`);
+}
+
 function openSettings() {
   const s = state.settings;
   if (!s) return;
@@ -550,6 +567,8 @@ async function main() {
     setPrinter("busy", p.id > 0 ? `印刷中… ${p.index + 1}/${p.total}（#${p.id} ${pct}%）` : `印刷中… ${pct}%`);
   });
   await listen<string>("server-error", () => refreshServer());
+  await listen<number>("part-show", (ev) => void showFromPhone(ev.payload));
+  await listen<UsbInfo>("usb-changed", (ev) => showUsb(ev.payload));
   await listen("data-replaced", async () => {
     await loadLocations();
     await Promise.all([refreshList(), refreshSuggestions()]);
@@ -583,6 +602,8 @@ async function main() {
   state.categories = (await run(() => api.categories())) ?? [];
   await loadLocations();
   await Promise.all([refreshList(), refreshSuggestions(), refreshServer()]);
+  const usb = await run(() => api.usbInfo());
+  if (usb) showUsb(usb);
   showSyncButton();
   await syncNow(true); // 起動時に最新を取得
 }

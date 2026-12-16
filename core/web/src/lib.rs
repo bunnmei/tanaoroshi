@@ -4,6 +4,7 @@
 //! - GET  /api/parts?q=    JSON
 //! - GET  /api/parts/{id}  JSON（パーツと直近の記録）
 //! - POST /api/parts/{id}/adjust  {"delta": -1, "reason": "…"} → パーツ
+//! - POST /api/parts/{id}/show    PC の画面にそのパーツの詳細を出す（Android で QR を読んだとき）
 //!
 //! 認証はない。家の LAN の中だけで使う前提。
 
@@ -18,11 +19,14 @@ use std::sync::{Arc, Mutex};
 
 /// 在庫が変わったときに呼ぶ（PC の画面を更新するため）
 pub type OnChange = Arc<dyn Fn(i64) + Send + Sync>;
+/// スマホから「このパーツを PC に出して」と言われたときに呼ぶ
+pub type OnShow = Arc<dyn Fn(i64) + Send + Sync>;
 
 #[derive(Clone)]
 pub struct Shared {
     pub db: Arc<Mutex<Db>>,
     pub on_change: OnChange,
+    pub on_show: OnShow,
 }
 
 pub fn router(s: Shared) -> Router {
@@ -36,6 +40,7 @@ pub fn router(s: Shared) -> Router {
         .route("/api/parts", get(api_list))
         .route("/api/parts/{id}", get(api_get))
         .route("/api/parts/{id}/adjust", post(api_adjust))
+        .route("/api/parts/{id}/show", post(api_show))
         .with_state(s)
 }
 
@@ -74,7 +79,8 @@ fn lock(s: &Shared) -> std::sync::MutexGuard<'_, Db> {
 async fn api_info() -> Json<serde_json::Value> {
     Json(serde_json::json!({
         "app": "tanaoroshi",
-        "api": 1,
+        // 2：/api/parts/{id}/show を追加
+        "api": 2,
         "categories": inventory::CATEGORIES.iter().map(|c| serde_json::json!({"code": c.code, "name": c.name})).collect::<Vec<_>>(),
     }))
 }
@@ -114,6 +120,13 @@ async fn api_adjust(
 ) -> Result<Json<Part>, AppError> {
     let p = lock(&s).adjust(id, b.delta, &b.reason, "phone")?;
     (s.on_change)(id);
+    Ok(Json(p))
+}
+
+/// PC の画面にパーツの詳細を出す。無い ID は 404（PC の画面は変えない）
+async fn api_show(State(s): State<Shared>, Path(id): Path<i64>) -> Result<Json<Part>, AppError> {
+    let p = lock(&s).get(id)?;
+    (s.on_show)(id);
     Ok(Json(p))
 }
 
@@ -308,13 +321,38 @@ mod tests {
     use tower::ServiceExt;
 
     fn app() -> (Router, Arc<AtomicI64>) {
+        let (r, changed, _) = app_with_show();
+        (r, changed)
+    }
+
+    fn app_with_show() -> (Router, Arc<AtomicI64>, Arc<AtomicI64>) {
         let mut db = Db::open_in_memory().unwrap();
         db.create(&PartInput { name: "NE555 <IC>".into(), location: "箱a 3".into(), qty: 5, min_qty: 3, ..Default::default() })
             .unwrap();
         let changed = Arc::new(AtomicI64::new(0));
         let c = changed.clone();
-        let s = Shared { db: Arc::new(Mutex::new(db)), on_change: Arc::new(move |id| c.store(id, Ordering::SeqCst)) };
-        (router(s), changed)
+        let shown = Arc::new(AtomicI64::new(0));
+        let sh = shown.clone();
+        let s = Shared {
+            db: Arc::new(Mutex::new(db)),
+            on_change: Arc::new(move |id| c.store(id, Ordering::SeqCst)),
+            on_show: Arc::new(move |id| sh.store(id, Ordering::SeqCst)),
+        };
+        (router(s), changed, shown)
+    }
+
+    #[tokio::test]
+    async fn show_api() {
+        let (app, changed, shown) = app_with_show();
+        let r = app.clone().oneshot(Request::post("/api/parts/1/show").body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(r.status(), StatusCode::OK);
+        assert!(body(r).await.contains(r#""id":1"#));
+        assert_eq!(shown.load(Ordering::SeqCst), 1);
+        assert_eq!(changed.load(Ordering::SeqCst), 0, "在庫は変えない");
+        shown.store(0, Ordering::SeqCst);
+        let r = app.oneshot(Request::post("/api/parts/99/show").body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(r.status(), StatusCode::NOT_FOUND);
+        assert_eq!(shown.load(Ordering::SeqCst), 0, "無いパーツは出さない");
     }
 
     async fn body(r: Response) -> String {

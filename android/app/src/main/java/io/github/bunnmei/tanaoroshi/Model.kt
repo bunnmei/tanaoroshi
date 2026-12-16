@@ -118,6 +118,17 @@ object Links {
         return "$scheme://$host:$port"
     }
 
+    /** USB（adb reverse）でつないだときの PC のアドレス。ポートは Wi-Fi の設定と同じ */
+    fun usbBase(base: String): String {
+        val port = Regex(""":(\d+)$""").find(base)?.groupValues?.get(1) ?: "8080"
+        return "http://127.0.0.1:$port"
+    }
+
+    fun isUsb(base: String): Boolean = base.startsWith("http://127.0.0.1:") || base.startsWith("http://localhost:")
+
+    /** 試す順：USB → 設定した PC（同じなら 1 つ） */
+    fun candidates(base: String): List<String> = listOf(usbBase(base), base).distinct()
+
     /** ラベルの QR の URL から PC のアドレスを取り出す（パーツ・保管場所の URL でなければ null） */
     fun baseFromQr(text: String): String? {
         if (partId(text) == null && locationName(text) == null) return null

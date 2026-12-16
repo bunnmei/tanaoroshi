@@ -61,7 +61,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 下に一瞬出すお知らせ */
     var message by mutableStateOf<String?>(null)
 
-    private fun api() = Api(base)
+    /** 読んだパーツを PC の画面にも出す（設定で切り替え） */
+    var showOnPc by mutableStateOf(prefs.getBoolean("showOnPc", true))
+        private set
+
+    /** いまつながっている先（"USB" か PC のアドレス。まだなら空） */
+    var via by mutableStateOf("")
+        private set
+
+    fun updateShowOnPc(on: Boolean) {
+        showOnPc = on
+        prefs.edit().putBoolean("showOnPc", on).apply()
+    }
+
+    /** USB（adb reverse の 127.0.0.1）→ 設定した PC の順に試す */
+    private fun api() = Api(Links.candidates(base))
+
+    private fun noteVia(a: Api) {
+        via = if (Links.isUsb(a.used)) "USB" else a.used
+    }
     private var searchJob: Job? = null
 
     fun go(s: Screen) {
@@ -106,8 +124,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             loading = true
             try {
-                if (categories.isEmpty()) categories = api().info().associate { it.code to it.name }
-                parts = api().list(query)
+                val a = api()
+                if (categories.isEmpty()) categories = a.info().associate { it.code to it.name }
+                parts = a.list(query)
+                noteVia(a)
                 error = null
             } catch (e: ApiException) {
                 error = e.message
@@ -142,7 +162,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             loading = true
             try {
-                val (p, l) = api().get(id)
+                val a = api()
+                val (p, l) = a.get(id)
+                noteVia(a)
                 part = p
                 logs = l
                 error = null
@@ -171,6 +193,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** PC の画面にこのパーツの詳細を出す。quiet なら失敗しても知らせない（読んだときの自動の分） */
+    fun showOnPc(id: Long, quiet: Boolean = false) {
+        if (base.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                api().show(id)
+                if (!quiet) message = "PC に #$id を表示しました"
+            } catch (e: ApiException) {
+                // 自動の分は詳細画面の読み込みのほうでエラーが出るので黙る
+                if (!quiet) message = e.message
+            }
+        }
+    }
+
     /** QR を読んだ。パーツか保管場所のラベルなら true */
     fun onScanned(text: String): Boolean {
         val next: Screen = Links.partId(text)?.let { Screen.Detail(it) }
@@ -182,6 +218,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // まだ PC が決まっていなければ、ラベルの URL の PC を使う
         if (base.isEmpty()) Links.baseFromQr(text)?.let { saveBase(it) }
         go(next)
+        if (showOnPc && next is Screen.Detail) showOnPc(next.id, quiet = true)
         return true
     }
 
@@ -189,6 +226,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         base = b
         prefs.edit().putString("base", b).apply()
         categories = emptyMap()
+    }
+
+    /** 設定画面：USB でつなぐ（PC が adb reverse をかけている前提）。ポートは今の設定のまま */
+    fun connectUsb() {
+        val b = Links.usbBase(base.ifEmpty { "http://127.0.0.1:8080" })
+        viewModelScope.launch {
+            busy = true
+            try {
+                val cats = Api(b).info()
+                saveBase(b)
+                categories = cats.associate { it.code to it.name }
+                via = "USB"
+                message = "USB で PC につながりました"
+                go(Screen.List)
+            } catch (e: ApiException) {
+                message = "USB で PC につながりません。USB デバッグを有効にしてケーブルでつなぎ、PC のヘッダーに「USB: 機種名」が出ているか確かめてください。"
+            } finally {
+                busy = false
+            }
+        }
     }
 
     /** 設定画面：PC のアドレスを確かめて保存する */

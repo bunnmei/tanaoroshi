@@ -55,7 +55,9 @@ cd android
 ./gradlew installDebug        # USB でつないだスマホに入れる（ID は .debug 付き）
 ```
 
-使う API は PC の `/api/info`・`/api/parts?q=`・`/api/parts/{id}`・`POST /api/parts/{id}/adjust`。Android 17（targetSdk 37）では LAN の PC につなぐのに `ACCESS_LOCAL_NETWORK` の実行時の許可が要る（無いと接続がタイムアウトする）。
+使う API は PC の `/api/info`・`/api/parts?q=`・`/api/parts/{id}`・`POST /api/parts/{id}/adjust`・`POST /api/parts/{id}/show`（PC の画面に詳細を出す）。Android 17（targetSdk 37）では LAN の PC につなぐのに `ACCESS_LOCAL_NETWORK` の実行時の許可が要る（無いと接続がタイムアウトする）。
+
+**USB と Wi-Fi**：PC のアプリは数秒ごとに `adb devices` を見て、つながったスマホに `adb reverse tcp:<port> tcp:<port>` をかける（ヘッダーに「USB: 機種名」）。アプリは `127.0.0.1:<port>`（USB）を先に試し、つながらなければ設定した Wi-Fi のアドレスへ。在庫の ± だけは、つないだ後の失敗では送り直さない（二重になるため）。adb は PATH・`$ANDROID_HOME`・`~/Android/Sdk` から探す。
 
 ### 日本語入力（Wayland）
 

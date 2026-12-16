@@ -83,6 +83,19 @@ export interface ServerInfo {
   error: string;
 }
 
+export interface UsbDevice {
+  serial: string;
+  model: string;
+  /** adb reverse がかかっていて、スマホから使える */
+  ok: boolean;
+  error: string;
+}
+
+export interface UsbInfo {
+  adb: boolean;
+  devices: UsbDevice[];
+}
+
 export interface PrintProgress {
   index: number;
   total: number;
@@ -114,6 +127,7 @@ export const api = {
   printerDisconnect: () => invoke<void>("printer_disconnect"),
   print: (ids: number[], copies: number) => invoke<number>("print_labels", { ids, copies }),
   serverInfo: () => invoke<ServerInfo>("server_info"),
+  usbInfo: () => invoke<UsbInfo>("usb_info"),
   syncNow: () => invoke<SyncResult>("sync_now"),
   syncResolve: (keep: "local" | "remote") => invoke<SyncResult>("sync_resolve", { keep }),
   dataDir: () => invoke<string>("data_dir"),

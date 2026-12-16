@@ -29,6 +29,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -245,6 +246,10 @@ fun DetailScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
             }
 
             Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = { vm.showOnPc(p.id) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Text("PC の画面に表示")
+            }
+            Spacer(Modifier.height(8.dp))
             OutlinedButton(onClick = { vm.go(Screen.Scan) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Icon(Icons.Filled.QrCodeScanner, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
@@ -344,6 +349,41 @@ fun SettingsScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                 Spacer(Modifier.width(8.dp))
                 Text("ラベルを読んで設定")
             }
+        }
+        Spacer(Modifier.height(24.dp))
+        HorizontalDivider()
+        Spacer(Modifier.height(16.dp))
+        Text("USB でつなぐ", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "スマホの「USB デバッグ」を有効にしてケーブルで PC につなぐと、Wi-Fi が無くても使えます。" +
+                "PC のヘッダーに「USB: 機種名」が出ていれば準備完了です。" +
+                "上で Wi-Fi のアドレスを決めてあれば、USB があるときは自動で USB を使います。",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(onClick = { vm.connectUsb() }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) {
+            Text("USB でつないで保存")
+        }
+        if (vm.via.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text("いまの接続: ${vm.via}", style = MaterialTheme.typography.bodySmall)
+        }
+
+        Spacer(Modifier.height(24.dp))
+        HorizontalDivider()
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("読んだパーツを PC にも表示", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "ラベルを読むと、PC の Tanaoroshi でもそのパーツの詳細が右に開きます。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = vm.showOnPc, onCheckedChange = vm::updateShowOnPc)
         }
         Box(Modifier.height(24.dp))
     }

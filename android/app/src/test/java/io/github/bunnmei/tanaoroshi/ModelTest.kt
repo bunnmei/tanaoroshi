@@ -61,4 +61,14 @@ class ModelTest {
         assertNull(Parse.info("<html>"))
         assertEquals("在庫が足りません", Parse.error("""{"error":"在庫が足りません"}"""))
     }
+
+    @Test
+    fun usbCandidates() {
+        assertEquals("http://127.0.0.1:8080", Links.usbBase("http://192.168.0.10:8080"))
+        assertEquals("http://127.0.0.1:9000", Links.usbBase("http://192.168.0.10:9000"))
+        assertEquals(listOf("http://127.0.0.1:8080", "http://192.168.0.10:8080"), Links.candidates("http://192.168.0.10:8080"))
+        assertEquals(listOf("http://127.0.0.1:8080"), Links.candidates("http://127.0.0.1:8080"))
+        assertEquals(true, Links.isUsb("http://127.0.0.1:8080"))
+        assertEquals(false, Links.isUsb("http://192.168.0.10:8080"))
+    }
 }

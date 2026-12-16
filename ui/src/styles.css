@@ -55,6 +55,15 @@ header .server {
   margin-left: auto;
   color: var(--muted);
 }
+header .usb {
+  font-size: 0.85em;
+}
+header .usb.ok {
+  color: var(--ok, #2e8b57);
+}
+header .usb.warn {
+  color: var(--danger, #c0392b);
+}
 .dot {
   width: 10px;
   height: 10px;

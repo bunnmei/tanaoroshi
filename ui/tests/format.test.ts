@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryOptions, hintsFor, logLabel, parseDelta, signed, unpackBits } from "../src/format";
+import { categoryOptions, hintsFor, logLabel, parseDelta, signed, unpackBits, usbLabel } from "../src/format";
 
 describe("unpackBits", () => {
   it("MSB が左・行は ceil(w/8) バイト", () => {
@@ -45,5 +45,27 @@ describe("分類", () => {
   it("例", () => {
     expect(hintsFor(cats, "R")).toEqual({ value: "例: 10k", package: "例: 0603" });
     expect(hintsFor(cats, "")).toEqual({ value: "", package: "" });
+  });
+});
+
+describe("usbLabel", () => {
+  const dev = (o: Partial<{ serial: string; model: string; ok: boolean; error: string }>) => ({
+    serial: "S1",
+    model: "",
+    ok: false,
+    error: "",
+    ...o,
+  });
+  it("つながっていなければ出さない", () => {
+    expect(usbLabel({ adb: false, devices: [] }).text).toBe("");
+    expect(usbLabel({ adb: true, devices: [] }).text).toBe("");
+  });
+  it("使えるスマホは機種名（無ければ serial）", () => {
+    expect(usbLabel({ adb: true, devices: [dev({ model: "Pixel 9", ok: true })] })).toMatchObject({ text: "USB: Pixel 9", cls: "ok" });
+    expect(usbLabel({ adb: true, devices: [dev({ ok: true })] }).text).toBe("USB: S1");
+  });
+  it("許可待ちは警告", () => {
+    const l = usbLabel({ adb: true, devices: [dev({ error: "許可してください" })] });
+    expect(l).toMatchObject({ text: "USB: 未許可", cls: "warn", title: "許可してください" });
   });
 });

@@ -18,6 +18,7 @@ mod labels;
 mod printer;
 mod server;
 mod syncing;
+mod usb;
 
 use settings::*;
 use parts::*;
@@ -25,6 +26,7 @@ use labels::*;
 use printer::*;
 use server::*;
 use syncing::*;
+use usb::*;
 
 type CmdResult<T> = Result<T, String>;
 
@@ -42,6 +44,8 @@ struct AppState {
     printer: tokio::sync::Mutex<Option<Connected>>,
     font: OnceLock<Result<label::Font, String>>,
     server: Mutex<ServerInfo>,
+    /// USB でつないだスマホ（adb reverse）
+    usb: Mutex<UsbInfo>,
     /// アプリのデータフォルダ（DB・同期用クローン・バックアップ）
     data_dir: PathBuf,
     /// 同期は同時に 1 つだけ
@@ -95,10 +99,12 @@ pub fn run() {
                 printer: tokio::sync::Mutex::new(None),
                 font: OnceLock::new(),
                 server: Mutex::new(ServerInfo::default()),
+                usb: Mutex::new(UsbInfo::default()),
                 data_dir: dir.clone(),
                 sync_lock: Mutex::new(()),
             });
             start_server(app.handle(), db, port);
+            start_usb_watch(app.handle());
             // フォントは重いので先に読んでおく
             let h = app.handle().clone();
             std::thread::spawn(move || {
@@ -129,6 +135,7 @@ pub fn run() {
             printer_disconnect,
             print_labels,
             server_info,
+            usb_info,
             sync_now,
             sync_resolve,
             data_dir,
