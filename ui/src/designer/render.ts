@@ -1,7 +1,7 @@
 // デザイン → 印刷する 1bit 画像（読む向き、w × 96 ドット）
 import { api } from "../api";
 import { dither, fitFontSize, grayFromRGBA, qrCells, threshold } from "./bitmap";
-import { HEAD_DOTS, labelWidth, type Design, type El, type ImageEl, type QrEl, type TextEl } from "./model";
+import { HEAD_DOTS, labelWidth, withOsFallback, type Design, type El, type ImageEl, type QrEl, type TextEl } from "./model";
 
 export interface Rendered {
   w: number;
@@ -75,7 +75,7 @@ function layerCtx(w: number, h: number): CanvasRenderingContext2D {
 }
 
 function fontString(e: TextEl, size: number): string {
-  return `${e.bold ? "bold " : ""}${size}px ${e.font}`;
+  return `${e.bold ? "bold " : ""}${size}px ${withOsFallback(e.font)}`;
 }
 
 /** 枠（整数に丸めてラベルの中に切り詰めたもの） */

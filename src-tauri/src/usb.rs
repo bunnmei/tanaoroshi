@@ -3,7 +3,8 @@
 //! つながっているスマホを数秒ごとに見て、かかっていなければかけ直す（抜き差し・adb の再起動で消えるため）。
 
 use super::*;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
+use sync::background_command;
 
 #[derive(Debug, Clone, Serialize, Default, PartialEq)]
 pub struct UsbDevice {
@@ -28,25 +29,32 @@ pub fn usb_info(st: State<AppState>) -> UsbInfo {
     st.usb.lock().unwrap_or_else(|p| p.into_inner()).clone()
 }
 
-/// adb を探す。PATH → $ANDROID_HOME → ~/Android/Sdk の順
+/// adb を探す。PATH → $ANDROID_HOME → Android Studio の既定の SDK の順
 fn find_adb() -> Option<PathBuf> {
+    let exe = if cfg!(windows) { "adb.exe" } else { "adb" };
     let works = |p: &std::path::Path| {
-        Command::new(p).arg("version").stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
+        background_command(p).arg("version").stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
     };
     let mut cands: Vec<PathBuf> = vec!["adb".into()];
     for var in ["ANDROID_HOME", "ANDROID_SDK_ROOT"] {
         if let Some(d) = std::env::var_os(var) {
-            cands.push(PathBuf::from(d).join("platform-tools/adb"));
+            cands.push(PathBuf::from(d).join("platform-tools").join(exe));
         }
     }
+    // Android Studio が SDK を入れる場所（Linux / macOS / Windows）
     if let Some(h) = std::env::var_os("HOME") {
-        cands.push(PathBuf::from(h).join("Android/Sdk/platform-tools/adb"));
+        let h = PathBuf::from(h);
+        cands.push(h.join("Android/Sdk/platform-tools").join(exe));
+        cands.push(h.join("Library/Android/sdk/platform-tools").join(exe));
+    }
+    if let Some(d) = std::env::var_os("LOCALAPPDATA") {
+        cands.push(PathBuf::from(d).join("Android\\Sdk\\platform-tools").join(exe));
     }
     cands.into_iter().find(|p| works(p))
 }
 
 fn adb(adb: &std::path::Path, args: &[&str]) -> Option<String> {
-    let out = Command::new(adb).args(args).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
+    let out = background_command(adb).args(args).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 

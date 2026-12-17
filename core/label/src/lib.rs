@@ -11,7 +11,7 @@ pub const DEFAULT_FONT: &str = "/usr/share/fonts/google-noto-sans-cjk-fonts/Noto
 /// TTC の中の日本語（JP）の番号
 pub const DEFAULT_FONT_INDEX: u32 = 0;
 
-/// 探すフォント（上から順）。どれも Noto Sans CJK の TTC で、0 番が JP
+/// Linux で探すフォント（上から順）。どれも Noto Sans CJK の TTC で、0 番が JP
 pub const FONT_CANDIDATES: &[&str] = &[
     DEFAULT_FONT,                                                      // Fedora
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",             // Debian / Ubuntu（fonts-noto-cjk）
@@ -21,16 +21,58 @@ pub const FONT_CANDIDATES: &[&str] = &[
     "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
 ];
 
+/// 探すフォントと TTC の番号（上から順）。
+/// どの OS でも、Noto Sans CJK が入っていればそれを先に使う（ラベルの見た目をそろえるため）。
+/// 無ければ OS の日本語の太字（Windows：游ゴシック・メイリオ、macOS：ヒラギノ角ゴシック）。
+pub fn font_candidates() -> Vec<(std::path::PathBuf, u32)> {
+    use std::path::PathBuf;
+    let mut v: Vec<(PathBuf, u32)> = Vec::new();
+    let noto = ["NotoSansCJKjp-Bold.otf", "NotoSansCJK-Bold.ttc", "NotoSansCJK-Regular.ttc"];
+    if cfg!(target_os = "windows") {
+        let mut dirs: Vec<PathBuf> = Vec::new();
+        // ユーザーだけに入れたフォント → システムのフォント
+        if let Some(d) = std::env::var_os("LOCALAPPDATA") {
+            dirs.push(PathBuf::from(d).join("Microsoft\\Windows\\Fonts"));
+        }
+        dirs.push(PathBuf::from(std::env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into())).join("Fonts"));
+        for d in &dirs {
+            v.extend(noto.iter().map(|n| (d.join(n), 0)));
+        }
+        let sys = dirs.last().cloned().unwrap_or_default();
+        // 0 番が 游ゴシック Bold（1 番は Yu Gothic UI）、メイリオ Bold、MS ゴシック
+        v.extend([("YuGothB.ttc", 0), ("meiryob.ttc", 0), ("msgothic.ttc", 0)].map(|(n, i)| (sys.join(n), i)));
+    } else if cfg!(target_os = "macos") {
+        let mut dirs: Vec<PathBuf> = Vec::new();
+        if let Some(h) = std::env::var_os("HOME") {
+            dirs.push(PathBuf::from(h).join("Library/Fonts"));
+        }
+        dirs.push("/Library/Fonts".into());
+        for d in &dirs {
+            v.extend(noto.iter().map(|n| (d.join(n), 0)));
+        }
+        for n in ["ヒラギノ角ゴシック W6.ttc", "ヒラギノ角ゴシック W5.ttc", "ヒラギノ角ゴシック W3.ttc", "Hiragino Sans GB.ttc"] {
+            v.push((PathBuf::from("/System/Library/Fonts").join(n), 0));
+        }
+    } else {
+        v.extend(FONT_CANDIDATES.iter().map(|p| (PathBuf::from(p), DEFAULT_FONT_INDEX)));
+    }
+    v
+}
+
 /// 入っている日本語フォントを探して読む
 pub fn find_font() -> Result<Font> {
-    for path in FONT_CANDIDATES {
-        if std::path::Path::new(path).exists() {
-            return load_font(path, DEFAULT_FONT_INDEX);
+    for (path, index) in font_candidates() {
+        if path.exists() {
+            return load_font(&path.to_string_lossy(), index);
         }
     }
-    Err(Error::Font(
-        "Noto Sans CJK が見つかりません（Fedora: google-noto-sans-cjk-fonts / Debian・Ubuntu: fonts-noto-cjk）".into(),
-    ))
+    Err(Error::Font(if cfg!(target_os = "windows") {
+        "日本語フォント（游ゴシック・メイリオ）が見つかりません".into()
+    } else if cfg!(target_os = "macos") {
+        "日本語フォント（ヒラギノ角ゴシック）が見つかりません".into()
+    } else {
+        "Noto Sans CJK が見つかりません（Fedora: google-noto-sans-cjk-fonts / Debian・Ubuntu: fonts-noto-cjk）".into()
+    }))
 }
 
 #[derive(Debug, thiserror::Error)]

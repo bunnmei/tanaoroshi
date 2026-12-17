@@ -10,6 +10,19 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// GUI から外部コマンド（git・adb）を起動する。Windows では黒いコンソール窓を出さない
+pub fn background_command(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    #[allow(unused_mut)]
+    let mut c = Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        c.creation_flags(CREATE_NO_WINDOW);
+    }
+    c
+}
+
 pub const BRANCH: &str = "main";
 const PARTS_FILE: &str = "parts.json";
 const LOGS_FILE: &str = "stock_log.json";
@@ -76,7 +89,9 @@ impl Repo {
     }
 
     fn git_in(&self, dir: &Path, args: &[&str]) -> Result<String> {
-        let out = Command::new("git")
+        let out = background_command("git")
+            // Windows の Git は既定で改行を CRLF にする。PC ごとに改行が変わって差分にならないよう、変えさせない
+            .args(["-c", "core.autocrlf=false", "-c", "core.safecrlf=false"])
             .args(args)
             .current_dir(dir)
             // GUI から呼ぶので、パスワードの入力待ちで止まらないようにする

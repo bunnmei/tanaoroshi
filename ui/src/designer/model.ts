@@ -62,12 +62,26 @@ export interface Design {
   elements: El[];
 }
 
+/** 書体。値は保存されるので変えない（Noto が無い OS の書体は render.ts の withOsFallback で足す） */
 export const FONTS = [
-  { value: '"Noto Sans CJK JP", sans-serif', label: "ゴシック（Noto Sans）" },
-  { value: '"Noto Serif CJK JP", serif', label: "明朝（Noto Serif）" },
-  { value: '"Noto Sans Mono CJK JP", monospace', label: "等幅（Noto Sans Mono）" },
-  { value: '"Liberation Sans Narrow", "Noto Sans CJK JP", sans-serif', label: "細め英字（Liberation Narrow）" },
+  { value: '"Noto Sans CJK JP", sans-serif', label: "ゴシック" },
+  { value: '"Noto Serif CJK JP", serif', label: "明朝" },
+  { value: '"Noto Sans Mono CJK JP", monospace', label: "等幅" },
+  { value: '"Liberation Sans Narrow", "Noto Sans CJK JP", sans-serif', label: "細め英字" },
 ];
+
+/** Noto が無い OS（Windows・macOS）で使う日本語の書体。保存した値はそのままに、描くときだけ足す */
+const OS_FALLBACK: Record<string, string> = {
+  "sans-serif": '"Hiragino Sans", "Yu Gothic", "Meiryo"',
+  serif: '"Hiragino Mincho ProN", "Yu Mincho"',
+  monospace: '"Osaka-Mono", "MS Gothic"',
+};
+
+export function withOsFallback(font: string): string {
+  const m = /,\s*(sans-serif|serif|monospace)\s*$/.exec(font);
+  if (!m) return font;
+  return `${font.slice(0, m.index)}, ${OS_FALLBACK[m[1]!]}, ${m[1]}`;
+}
 
 export function labelWidth(d: Design): number {
   return Math.max(8, Math.round(d.lenMm * 8));

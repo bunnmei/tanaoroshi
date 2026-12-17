@@ -20,12 +20,22 @@ impl SyncResult {
     }
 }
 
+/// この PC の名前（同期の記録に使う）。Linux は /etc/hostname、Windows は COMPUTERNAME、
+/// macOS は `scutil --get ComputerName`
 pub fn host_name() -> String {
+    let ok = |s: String| Some(s.trim().to_string()).filter(|s| !s.is_empty());
     std::fs::read_to_string("/etc/hostname")
         .ok()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .or_else(|| std::env::var("HOSTNAME").ok())
+        .and_then(ok)
+        .or_else(|| std::env::var("COMPUTERNAME").ok().and_then(ok))
+        .or_else(|| std::env::var("HOSTNAME").ok().and_then(ok))
+        .or_else(|| {
+            let out = sync::background_command(if cfg!(target_os = "macos") { "scutil" } else { "hostname" })
+                .args(if cfg!(target_os = "macos") { &["--get", "ComputerName"][..] } else { &[][..] })
+                .output()
+                .ok()?;
+            ok(String::from_utf8_lossy(&out.stdout).into_owned())
+        })
         .unwrap_or_else(|| "pc".into())
 }
 

@@ -1,6 +1,6 @@
 //! Phomemo Q30（D30 系）の BLE 通信。
 //! - `proto`：バイト列と画像変換（BLE に依存しない・単体テストあり）
-//! - `ble`：btleplug での接続・送信・通知
+//! - `ble`：接続・送信・通知（Linux は BlueZ、Windows・macOS は btleplug）
 
 pub mod ble;
 pub mod proto;

@@ -20,7 +20,7 @@
   --tag: #eee;
   --toast: #333;
   color-scheme: light;
-  font-family: system-ui, "Noto Sans CJK JP", sans-serif;
+  font-family: system-ui, "Noto Sans CJK JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo UI", sans-serif;
   font-size: 15px;
   color: var(--text);
   background: var(--bg);

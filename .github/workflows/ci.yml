@@ -1,6 +1,7 @@
 name: ci
 
-# main への push と pull request で、Rust・UI・Android のテストとビルドを回す
+# main への push と pull request で、Rust・UI・Android のテストとビルドを回す。
+# デスクトップの Rust は Linux（BlueZ）に加えて Windows・macOS（btleplug）でもテストする
 on:
   push:
     branches: [main]
@@ -31,6 +32,33 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # tauri の build.rs は dist/ を見るので先に作っておく
+      - run: npm run build
+      - run: cargo test --workspace
+
+  # Windows・macOS：BLE（btleplug）・フォント探し・git の起動などが OS ごとに違うので、そこでもビルドとテストをする
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [windows-latest, macos-latest]
+    name: test (${{ matrix.platform }})
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - run: npm ci
       # tauri の build.rs は dist/ を見るので先に作っておく
       - run: npm run build
       - run: cargo test --workspace

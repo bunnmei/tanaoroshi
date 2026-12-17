@@ -1,6 +1,6 @@
 # Tanaoroshi
 
-家にある電子パーツの在庫管理（Tauri v2 + Rust + TypeScript、Linux 専用）。
+家にある電子パーツの在庫管理（Tauri v2 + Rust + TypeScript。Linux・Windows・macOS）。
 パーツごとに Phomemo Q30 で QR ラベルを印刷して袋に貼り、スマホの標準カメラで読むと、パーツのページが開いて在庫を ± できます（PC アプリが LAN にスマホ用のページを出す）。
 
 使い方: https://bunnmei.github.io/tanaoroshi/
@@ -18,7 +18,7 @@
 ## 構成
 
 ```
-core/printer/   Q30（D30 系）のプロトコルと BLE（bluer / BlueZ）
+core/printer/   Q30（D30 系）のプロトコルと BLE（Linux: bluer / BlueZ、Windows・macOS: btleplug）
 core/label/     ラベル画像（QR ＋文字）を 1bit で作る
 core/inventory/ 在庫 DB（SQLite）
 core/web/       スマホ用のページ（/p/<ID>・/L/<場所>）と API（axum、0.0.0.0:8080）
@@ -35,7 +35,7 @@ docs/           GitHub Pages
 
 ## 開発
 
-前提: Node.js 20.19+ / 22.12+、Rust、[Tauri の前提パッケージ](https://v2.tauri.app/start/prerequisites/)（`webkit2gtk4.1-devel` など）、`dbus-devel`、日本語フォント（Fedora: `google-noto-sans-cjk-fonts` / Debian・Ubuntu: `fonts-noto-cjk`）
+前提: Node.js 20.19+ / 22.12+、Rust、[Tauri の前提パッケージ](https://v2.tauri.app/start/prerequisites/)（`webkit2gtk4.1-devel` など）、`dbus-devel`、日本語フォント（Fedora: `google-noto-sans-cjk-fonts` / Debian・Ubuntu: `fonts-noto-cjk`。Windows・macOS は OS の游ゴシック・ヒラギノを使い、Noto Sans CJK が入っていればそちらを優先）。Windows・macOS では `dbus-devel` などは不要、Mac は Xcode の Command Line Tools
 
 ```sh
 npm install
@@ -88,7 +88,7 @@ cargo run -p q30 -- -v raw "1f 11 08"       # 生のコマンドを送る（-v �
 わかっている Q30 の動作:
 
 - GATT はサービス `0xFF00`、書き込み `0xFF02`、通知 `0xFF03`。LE の広告は `0xAF30`
-- Classic（SPP）でも見えるため、BlueZ が BR/EDR で接続しに行き「No more profiles to connect to」になることがある → スキャンを LE だけにし、失敗したら BlueZ のキャッシュを消して LE でつなぎ直す（`core/printer/src/ble.rs`）
+- Classic（SPP）でも見えるため、BlueZ が BR/EDR で接続しに行き「No more profiles to connect to」になることがある → スキャンを LE だけにし、失敗したら BlueZ のキャッシュを消して LE でつなぎ直す（`core/printer/src/ble/bluez.rs`）
 - 印刷は `1B 40 1D 76 30 00 wL wH hL hH` ＋ 1bit ラスタ（幅 96 ドット、90° 時計回りに回す）＋ `1B 64 00`
 - 問い合わせ `1F 11 xx` → 通知 `1A <type> <value>`。用紙の有無は変わると自分から通知してくる。カバーのセンサーはない
 - 濃度のコマンドは効かない。薄いときは給電を見直す（PC の USB では電流が足りない）
@@ -96,7 +96,7 @@ cargo run -p q30 -- -v raw "1f 11 08"       # 生のコマンドを送る（-v �
 
 ## リリースの手順
 
-`v1.2.3` のようなタグを push すると、GitHub Actions（`.github/workflows/release.yml`）が Linux 向け（deb / rpm）と Android（APK）をビルドし、GitHub Release の**下書き**に添付します。main への push と PR では `.github/workflows/ci.yml` がテストを回します。
+`v1.2.3` のようなタグを push すると、GitHub Actions（`.github/workflows/release.yml`）が Windows（NSIS の setup.exe）・macOS（Apple Silicon の dmg）・Linux（deb / rpm）と Android（APK）をビルドし、GitHub Release の**下書き**に添付します。main への push と PR では `.github/workflows/ci.yml` が Linux・Windows・macOS でテストを回します。署名はしていないので、初回の起動で OS の警告が出ます（Release の説明に回避方法あり）。
 
 Android の APK は、リポジトリの Secrets に署名鍵（`ANDROID_KEYSTORE_BASE64`・`ANDROID_KEYSTORE_PASSWORD`・`ANDROID_KEY_ALIAS`・`ANDROID_KEY_PASSWORD`）を登録したときだけ作ります（署名が毎回変わると上書きインストールできないため）。
 

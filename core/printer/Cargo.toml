@@ -4,10 +4,21 @@ version = "0.1.0"
 edition = "2024"
 description = "Phomemo Q30 (D30 系) の BLE 通信とプロトコル"
 
+[features]
+# Linux でも btleplug（Windows・macOS と同じ実装）を使う。比べる・確かめる用
+btleplug = ["dep:btleplug"]
+
 [dependencies]
-bluer = { version = "0.17", features = ["bluetoothd"] }
 tokio = { version = "1", features = ["time", "sync", "macros", "rt-multi-thread"] }
 futures = "0.3"
 uuid = "1"
 thiserror = "2"
 log = "0.4"
+
+# Linux は BlueZ（bluer）、Windows・macOS は btleplug
+[target.'cfg(target_os = "linux")'.dependencies]
+bluer = { version = "0.17", features = ["bluetoothd"] }
+btleplug = { version = "0.13", optional = true }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+btleplug = "0.13"

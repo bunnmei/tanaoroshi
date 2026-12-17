@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dither, dotsToMm, fitFontSize, grayFromRGBA, mmToDots, packBits, qrCells, snapCenter, threshold } from "../src/designer/bitmap";
-import { elementTitle, labelWidth, newElement, newImage, sanitize } from "../src/designer/model";
+import { elementTitle, FONTS, labelWidth, newElement, newImage, sanitize, withOsFallback } from "../src/designer/model";
 
 describe("2 値化", () => {
   it("透明は白、黒は黒", () => {
@@ -86,5 +86,17 @@ describe("データ", () => {
     expect(d?.lenMm).toBe(200);
     expect(d?.elements).toHaveLength(1);
     expect(d?.elements[0]?.id).toBeTruthy();
+  });
+});
+
+describe("書体（Noto が無い OS）", () => {
+  it("総称の前に OS の日本語書体を足す", () => {
+    expect(withOsFallback('"Noto Sans CJK JP", sans-serif')).toBe('"Noto Sans CJK JP", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif');
+    expect(withOsFallback('"Noto Serif CJK JP", serif')).toBe('"Noto Serif CJK JP", "Hiragino Mincho ProN", "Yu Mincho", serif');
+    expect(withOsFallback('"Noto Sans Mono CJK JP", monospace')).toBe('"Noto Sans Mono CJK JP", "Osaka-Mono", "MS Gothic", monospace');
+  });
+  it("選べる書体はすべて足される・総称が無ければそのまま", () => {
+    for (const f of FONTS) expect(withOsFallback(f.value)).not.toBe(f.value);
+    expect(withOsFallback('"Foo"')).toBe('"Foo"');
   });
 });
