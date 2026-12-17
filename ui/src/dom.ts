@@ -33,3 +33,44 @@ export function onTextInput(input: HTMLInputElement | HTMLTextAreaElement, apply
     apply();
   });
 }
+
+/**
+ * モーダルの外側（マスク）をクリックするか Esc で閉じる。
+ * requestClose を渡すと、閉じる代わりにそれを呼ぶ（変更があれば確認する、など）。
+ * 中でドラッグを始めて外で離したときは閉じない（文字選択のつもりのことが多い）。
+ */
+export function closeOnBackdrop(dlg: HTMLDialogElement, requestClose: () => void = () => dlg.close("")) {
+  // 既定の閉じ方は returnValue を "" にする（前回の値が残ると、その選択をしたことになるため）
+  const outside = (ev: MouseEvent) => {
+    if (ev.target !== dlg) return false;
+    const r = dlg.getBoundingClientRect();
+    return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+  };
+  let downOutside = false;
+  dlg.addEventListener("mousedown", (ev) => (downOutside = outside(ev)));
+  dlg.addEventListener("click", (ev) => {
+    if (downOutside && outside(ev)) requestClose();
+    downOutside = false;
+  });
+  dlg.addEventListener("cancel", (ev) => {
+    ev.preventDefault();
+    requestClose();
+  });
+}
+
+/** 変更を保存するか聞く。"save" / "discard"（保存しない）/ "back"（編集に戻る） */
+export function askUnsaved(): Promise<"save" | "discard" | "back"> {
+  const dlg = $<HTMLDialogElement>("#unsaved");
+  dlg.returnValue = "";
+  dlg.showModal();
+  return new Promise((resolve) => {
+    dlg.addEventListener(
+      "close",
+      () => {
+        const v = dlg.returnValue;
+        resolve(v === "save" || v === "discard" ? v : "back");
+      },
+      { once: true },
+    );
+  });
+}

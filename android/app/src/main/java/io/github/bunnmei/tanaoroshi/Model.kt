@@ -31,6 +31,9 @@ data class StockLog(
 
 data class Category(val code: String, val name: String)
 
+/** 保管場所（count はその場所のパーツの数） */
+data class Location(val name: String, val count: Long)
+
 object Parse {
     fun part(o: JSONObject) = Part(
         id = o.getLong("id"),
@@ -68,6 +71,10 @@ object Parse {
         if (o.optString("app") != "tanaoroshi") return null
         val a = o.optJSONArray("categories") ?: JSONArray()
         return List(a.length()) { a.getJSONObject(it).let { c -> Category(c.getString("code"), c.getString("name")) } }
+    }
+
+    fun locations(s: String): List<Location> = JSONArray(s).let { a ->
+        List(a.length()) { a.getJSONObject(it).let { o -> Location(o.getString("name"), o.optLong("count")) } }
     }
 
     /** サーバのエラー {"error": "..."} の中身 */

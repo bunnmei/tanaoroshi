@@ -71,4 +71,12 @@ class ModelTest {
         assertEquals(true, Links.isUsb("http://127.0.0.1:8080"))
         assertEquals(false, Links.isUsb("http://192.168.0.10:8080"))
     }
+
+    @Test
+    fun locations() {
+        assertEquals(
+            listOf(Location("箱A", 2), Location("棚B", 0)),
+            Parse.locations("""[{"name":"箱A","count":2},{"name":"棚B","count":0}]"""),
+        )
+    }
 }

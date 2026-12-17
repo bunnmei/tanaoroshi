@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -207,7 +209,7 @@ fun DetailScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
             Info("分類", p.category.let { c -> vm.categories[c]?.let { "$c（$it）" } ?: c })
             Info("値", p.value)
             Info("パッケージ", p.pkg)
-            Info("場所", p.location)
+            LocationRow(vm, p)
             Info("メモ", p.notes)
 
             Spacer(Modifier.height(16.dp))
@@ -292,6 +294,67 @@ private fun Info(label: String, value: String) {
         Text(label, modifier = Modifier.width(88.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value)
     }
+}
+
+/** 場所の行：タップで変えるダイアログ */
+@Composable
+private fun LocationRow(vm: MainViewModel, p: Part) {
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("場所", modifier = Modifier.width(88.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(p.location.ifEmpty { "—" }, modifier = Modifier.weight(1f))
+        TextButton(onClick = { vm.loadLocations(); open = true }, enabled = !vm.busy) { Text("変える") }
+    }
+    if (open) LocationDialog(vm, p.location, onDismiss = { open = false }) { name ->
+        open = false
+        if (name != p.location) vm.setLocation(name)
+    }
+}
+
+@Composable
+private fun LocationDialog(vm: MainViewModel, current: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    var newName by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("場所を変える") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = newName,
+                    onValueChange = { newName = it },
+                    label = { Text("新しい場所（一覧にも追加）") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    items(vm.locations, key = { it.name }) { l ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onPick(l.name) }.padding(vertical = 12.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                (if (l.name == current) "✓ " else "") + l.name,
+                                modifier = Modifier.weight(1f),
+                                fontWeight = if (l.name == current) FontWeight.Bold else FontWeight.Normal,
+                            )
+                            Text("${l.count}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        HorizontalDivider()
+                    }
+                    item {
+                        Row(Modifier.fillMaxWidth().clickable { onPick("") }.padding(vertical = 12.dp, horizontal = 4.dp)) {
+                            Text("（場所なし）", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onPick(newName.trim()) }, enabled = newName.isNotBlank()) { Text("追加して変える") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("やめる") } },
+    )
 }
 
 @Composable

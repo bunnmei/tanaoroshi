@@ -15,9 +15,10 @@
         "title": "Tanaoroshi — パーツ在庫",
         "width": 1180,
         "height": 780,
-        "minWidth": 900,
-        "minHeight": 560,
-        "dragDropEnabled": false
+        "minWidth": 600,
+        "minHeight": 480,
+        "dragDropEnabled": false,
+        "decorations": false
       }
     ],
     "security": {

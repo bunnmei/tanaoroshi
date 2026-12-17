@@ -4,6 +4,8 @@
 //! - GET  /api/parts?q=    JSON
 //! - GET  /api/parts/{id}  JSON（パーツと直近の記録）
 //! - POST /api/parts/{id}/adjust  {"delta": -1, "reason": "…"} → パーツ
+//! - GET  /api/locations         保管場所の一覧 [{"name","count"}]
+//! - POST /api/parts/{id}/location {"location": "箱A-3"} → パーツ（一覧にない名前は一覧にも足す）
 //! - POST /api/parts/{id}/show    PC の画面にそのパーツの詳細を出す（Android で QR を読んだとき）
 //!
 //! 認証はない。家の LAN の中だけで使う前提。
@@ -41,6 +43,8 @@ pub fn router(s: Shared) -> Router {
         .route("/api/parts/{id}", get(api_get))
         .route("/api/parts/{id}/adjust", post(api_adjust))
         .route("/api/parts/{id}/show", post(api_show))
+        .route("/api/parts/{id}/location", post(api_set_location))
+        .route("/api/locations", get(api_locations))
         .with_state(s)
 }
 
@@ -80,7 +84,8 @@ async fn api_info() -> Json<serde_json::Value> {
     Json(serde_json::json!({
         "app": "tanaoroshi",
         // 2：/api/parts/{id}/show を追加
-        "api": 2,
+        // 3：/api/locations と /api/parts/{id}/location を追加
+        "api": 3,
         "categories": inventory::CATEGORIES.iter().map(|c| serde_json::json!({"code": c.code, "name": c.name})).collect::<Vec<_>>(),
     }))
 }
@@ -123,6 +128,26 @@ async fn api_adjust(
     Ok(Json(p))
 }
 
+async fn api_locations(State(s): State<Shared>) -> Result<Json<Vec<inventory::Location>>, AppError> {
+    Ok(Json(lock(&s).locations()?))
+}
+
+#[derive(Deserialize)]
+struct LocationBody {
+    #[serde(default)]
+    location: String,
+}
+
+async fn api_set_location(
+    State(s): State<Shared>,
+    Path(id): Path<i64>,
+    Json(b): Json<LocationBody>,
+) -> Result<Json<Part>, AppError> {
+    let p = lock(&s).set_location(id, &b.location)?;
+    (s.on_change)(id);
+    Ok(Json(p))
+}
+
 /// PC の画面にパーツの詳細を出す。無い ID は 404（PC の画面は変えない）
 async fn api_show(State(s): State<Shared>, Path(id): Path<i64>) -> Result<Json<Part>, AppError> {
     let p = lock(&s).get(id)?;
@@ -161,7 +186,7 @@ table{width:100%;border-collapse:collapse;font-size:.9rem}td{padding:6px 4px;bor
 td.n{text-align:right;white-space:nowrap}.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#333;color:#fff;padding:10px 18px;border-radius:20px;display:none}
 .err{color:#c0392b}ul.list{list-style:none;padding:0;margin:0}ul.list li{border-bottom:1px solid #eee}
 ul.list a{display:flex;justify-content:space-between;padding:12px 4px;text-decoration:none;color:inherit}
-form.search{display:flex;gap:8px}form.search input{flex:1;font-size:1.1rem;padding:10px;border:1px solid #ccc;border-radius:10px}
+form.search{display:flex;gap:8px}details summary{cursor:pointer;font-weight:600}.row select{flex:1;min-width:0;font-size:1.1rem;padding:10px;border:1px solid #ccc;border-radius:10px;background:#fff}.row button{padding:10px 14px}form.search input{flex:1;font-size:1.1rem;padding:10px;border:1px solid #ccc;border-radius:10px}
 "#;
 
 fn page(title: &str, body: &str) -> Html<String> {
@@ -228,10 +253,10 @@ async fn location_page(State(s): State<Shared>, Path(name): Path<String>) -> Res
 }
 
 async fn part_page(State(s): State<Shared>, Path(id): Path<i64>) -> Response {
-    let (p, logs) = {
+    let (p, logs, locs) = {
         let db = lock(&s);
-        match (db.get(id), db.logs(id, 10)) {
-            (Ok(p), Ok(l)) => (p, l),
+        match (db.get(id), db.logs(id, 10), db.locations()) {
+            (Ok(p), Ok(l), Ok(locs)) => (p, l, locs),
             _ => {
                 return (
                     StatusCode::NOT_FOUND,
@@ -263,10 +288,28 @@ async fn part_page(State(s): State<Shared>, Path(id): Path<i64>) -> Response {
         format!(r#"<p><a href="{u}" target="_blank" rel="noopener">データシート</a></p>"#, u = esc(&p.datasheet_url))
     };
     let notes = if p.notes.is_empty() { String::new() } else { format!("<p>{}</p>", esc(&p.notes).replace('\n', "<br>")) };
+    // 場所を変える：一覧から選ぶ（今の場所が一覧になければ先頭に足す）
+    let mut opts = String::from(r#"<option value="">（場所なし）</option>"#);
+    let mut names: Vec<&str> = locs.iter().map(|l| l.name.as_str()).collect();
+    if !p.location.is_empty() && !names.contains(&p.location.as_str()) {
+        names.insert(0, &p.location);
+    }
+    for n in names {
+        opts += &format!(
+            r#"<option value="{v}"{sel}>{v}</option>"#,
+            v = esc(n),
+            sel = if n == p.location { " selected" } else { "" }
+        );
+    }
     let archived = if p.archived { r#"<p class="err">アーカイブ済み</p>"# } else { "" };
     let body = format!(
         r#"<p class="id"><a href="/">一覧</a> · #{id}{cat}</p>
 <h1>{name}</h1><p class="sub">{sub}</p><p class="sub">場所: {loc}</p>{archived}
+<details class="card"><summary>場所を変える</summary>
+  <div class="row"><select id="loc">{opts}</select><button id="loc-save">変える</button></div>
+  <div class="row"><input id="loc-new" placeholder="新しい場所（一覧にも追加）"><button id="loc-add">追加して変える</button></div>
+  <p class="err" id="loc-err"></p>
+</details>
 <div class="card">
   <div class="qty {low}" id="qty">{qty}</div>
   <div class="min">{min}</div>
@@ -291,6 +334,15 @@ async function adj(delta){{
   sessionStorage.setItem('toast',(delta>0?'+':'')+delta+' → '+j.qty);
   location.reload();
 }}
+async function setLoc(location){{
+  const r=await fetch('/api/parts/'+id+'/location',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{location}})}});
+  const j=await r.json();
+  if(!r.ok){{document.getElementById('loc-err').textContent=j.error||'失敗しました';return}}
+  sessionStorage.setItem('toast','場所 → '+(j.location||'なし'));
+  location.reload();
+}}
+document.getElementById('loc-save').onclick=()=>setLoc(document.getElementById('loc').value);
+document.getElementById('loc-add').onclick=()=>{{const v=document.getElementById('loc-new').value.trim();if(v)setLoc(v)}};
 document.querySelectorAll('.btns button').forEach(b=>b.onclick=()=>adj(Number(b.dataset.d)));
 const n=()=>Math.abs(parseInt(document.getElementById('n').value||'0',10));
 document.getElementById('use').onclick=()=>{{if(n())adj(-n())}};
@@ -303,6 +355,7 @@ if(t){{sessionStorage.removeItem('toast');const e=document.getElementById('toast
         name = esc(&p.name),
         sub = esc(&sub),
         loc = if p.location.is_empty() { "—".into() } else { esc(&p.location) },
+        opts = opts,
         low = if p.is_low() { "low" } else { "" },
         qty = p.qty,
         min = if p.min_qty > 0 { format!("最低 {}", p.min_qty) } else { String::new() },
@@ -339,6 +392,26 @@ mod tests {
             on_show: Arc::new(move |id| sh.store(id, Ordering::SeqCst)),
         };
         (router(s), changed, shown)
+    }
+
+    #[tokio::test]
+    async fn location_api() {
+        let (app, changed) = app();
+        let r = app.clone().oneshot(Request::get("/api/locations").body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(r.status(), StatusCode::OK);
+        assert!(!body(r).await.contains("棚B"));
+        let req = Request::post("/api/parts/1/location")
+            .header("content-type", "application/json")
+            .body(Body::from(r#"{"location":"棚B"}"#))
+            .unwrap();
+        let r = app.clone().oneshot(req).await.unwrap();
+        assert_eq!(r.status(), StatusCode::OK);
+        assert!(body(r).await.contains(r#""location":"棚B""#));
+        assert_eq!(changed.load(Ordering::SeqCst), 1);
+        let r = app.clone().oneshot(Request::get("/api/locations").body(Body::empty()).unwrap()).await.unwrap();
+        assert!(body(r).await.contains("棚B"), "一覧にも足される");
+        let html = body(app.oneshot(Request::get("/p/1").body(Body::empty()).unwrap()).await.unwrap()).await;
+        assert!(html.contains(r#"<option value="棚B" selected>"#), "{html}");
     }
 
     #[tokio::test]

@@ -87,6 +87,15 @@ class Api(private val bases: List<String>) {
         return Parse.part(JSONObject(call("POST", "/api/parts/$id/adjust", body)))
     }
 
+    /** 保管場所の一覧（古い PC のアプリには無い） */
+    suspend fun locations(): List<Location> = Parse.locations(call("GET", "/api/locations"))
+
+    /** 場所だけ変える。一覧にない名前は PC の一覧にも足される。空なら「場所なし」 */
+    suspend fun setLocation(id: Long, location: String): Part {
+        val body = JSONObject().put("location", location).toString()
+        return Parse.part(JSONObject(call("POST", "/api/parts/$id/location", body)))
+    }
+
     /** PC の画面にこのパーツの詳細を出す（古い PC のアプリには無い） */
     suspend fun show(id: Long) {
         call("POST", "/api/parts/$id/show", "{}")

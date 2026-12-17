@@ -22,6 +22,14 @@
       <div class="server">スマホ: <code id="server-url">…</code><span id="usb-status" class="usb" hidden></span></div>
       <button id="sync" class="sync" hidden title="GitHub と同期">同期</button>
       <button id="open-settings" title="設定">設定</button>
+      <div class="win-controls">
+        <button id="win-min" title="最小化" aria-label="最小化"><svg viewBox="0 0 10 10"><path d="M1 5.5h8" /></svg></button>
+        <button id="win-max" title="最大化" aria-label="最大化">
+          <svg viewBox="0 0 10 10" class="i-max"><rect x="1.5" y="1.5" width="7" height="7" /></svg>
+          <svg viewBox="0 0 10 10" class="i-restore"><rect x="1.5" y="3" width="5.5" height="5.5" /><path d="M3 3V1.5h5.5V7H7" /></svg>
+        </button>
+        <button id="win-close" class="close" title="閉じる" aria-label="閉じる"><svg viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6" /></svg></button>
+      </div>
     </header>
 
     <main id="view-parts">
@@ -199,6 +207,18 @@
           <button value="later" formnovalidate>あとで</button>
           <button value="remote">リポジトリを残す</button>
           <button value="local" class="primary">この PC を残す</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="unsaved" class="small">
+      <form method="dialog">
+        <h3>変更を保存しますか？</h3>
+        <p>設定が変わっています。</p>
+        <div class="actions">
+          <button value="back" formnovalidate>編集に戻る</button>
+          <button value="discard" formnovalidate>保存しない</button>
+          <button value="save" class="primary">保存</button>
         </div>
       </form>
     </dialog>

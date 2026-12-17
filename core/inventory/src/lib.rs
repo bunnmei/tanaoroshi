@@ -387,6 +387,25 @@ impl Db {
         self.get(id)
     }
 
+    /// 場所だけ変える（スマホから）。一覧にない名前なら一覧の末尾にも足す。空なら「場所なし」
+    pub fn set_location(&mut self, id: i64, location: &str) -> Result<Part> {
+        let location = location.trim();
+        self.get(id)?;
+        let tx = self.conn.transaction()?;
+        if !location.is_empty() {
+            tx.execute(
+                "INSERT OR IGNORE INTO locations (name, sort) VALUES (?1, (SELECT COALESCE(MAX(sort), 0) + 1 FROM locations))",
+                [location],
+            )?;
+        }
+        tx.execute(
+            "UPDATE parts SET location = ?2, updated_at = strftime('%Y-%m-%d %H:%M:%S','now','localtime') WHERE id = ?1",
+            params![id, location],
+        )?;
+        tx.commit()?;
+        self.get(id)
+    }
+
     /// 在庫を増減する。0 未満になるときはエラー。
     pub fn adjust(&mut self, id: i64, delta: i64, reason: &str, source: &str) -> Result<Part> {
         let before = self.get(id)?;
@@ -749,5 +768,19 @@ mod tests {
         db.set_setting("base_url", "http://x").unwrap();
         db.set_setting("base_url", "http://y").unwrap();
         assert_eq!(db.setting("base_url").unwrap().as_deref(), Some("http://y"));
+    }
+
+    #[test]
+    fn set_location_adds_to_list() {
+        let mut db = Db::open_in_memory().unwrap();
+        db.location_add("箱A").unwrap();
+        let p = db.create(&PartInput { name: "x".into(), location: "箱A".into(), qty: 3, ..Default::default() }).unwrap();
+        let p = db.set_location(p.id, " 箱B ").unwrap();
+        assert_eq!(p.location, "箱B");
+        assert_eq!(p.qty, 3, "数量は変えない");
+        let names: Vec<_> = db.locations().unwrap().into_iter().map(|l| l.name).collect();
+        assert_eq!(names, vec!["箱A", "箱B"], "新しい場所は末尾に");
+        assert_eq!(db.set_location(p.id, "").unwrap().location, "");
+        assert!(matches!(db.set_location(99, "箱A"), Err(Error::NotFound(99))));
     }
 }

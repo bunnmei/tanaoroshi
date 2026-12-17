@@ -1,7 +1,10 @@
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { initSelectPopups } from "./select";
+import { initTitlebar } from "./titlebar";
 import { api, type Category, type Part, type Theme, type PartInput, type PrintProgress, type Settings, type StockLog, type SyncResult, type UsbInfo } from "./api";
 import { designerSettingsChanged, initDesigner, showDesigner } from "./designer/view";
-import { $, el, onTextInput } from "./dom";
+import { $, askUnsaved, closeOnBackdrop, el, onTextInput } from "./dom";
 import { fillLocationSelect, initLocations, loadLocations, openLocations } from "./locations";
 import { drawPreview } from "./preview";
 import { categoryOptions, emptyInput, hintsFor, logLabel, parseDelta, signed, usbLabel } from "./format";
@@ -65,7 +68,7 @@ function renderList() {
       const low = p.min_qty > 0 && p.qty < p.min_qty;
       const tr = el(
         "tr",
-        { class: [p.id === state.current ? "current" : "", p.archived ? "archived" : ""].join(" ") },
+        { class: [p.id === state.current ? "current" : "", p.archived ? "archived" : ""].join(" "), dataset: { id: String(p.id) } },
         el("td", {}, cb),
         el("td", { class: "id" }, String(p.id)),
         el("td", { class: "cat", title: categoryTitle(p.category) }, p.category),
@@ -75,12 +78,24 @@ function renderList() {
         el("td", {}, p.location),
         el("td", { class: "n" + (low ? " low" : "") }, String(p.qty)),
       );
-      tr.onclick = () => openPart(p.id);
+      tr.onclick = () => {
+        // 文字をドラッグで選んだときは開かない（選択を残す）
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed && sel.toString().trim() && tr.contains(sel.anchorNode)) return;
+        void openPart(p.id);
+      };
       return tr;
     }),
   );
   $("#count").textContent = `${state.parts.length} 件`;
   updateSelectionUi();
+}
+
+/** いま開いている行の印だけ付け替える（一覧を描き直すと文字の選択が消えるため） */
+function markCurrent() {
+  for (const tr of document.querySelectorAll<HTMLTableRowElement>("#parts tbody tr")) {
+    tr.classList.toggle("current", tr.dataset.id === String(state.current));
+  }
 }
 
 function categoryTitle(code: string): string {
@@ -151,7 +166,11 @@ function renderForm(input: PartInput, part: Part | null): HTMLFormElement {
     if (f.key === "name") inp.required = true;
     form.append(el("label", { class: f.wide ? "wide" : "" }, f.label, inp));
   }
-  form.append(el("label", { class: "wide" }, "メモ", el("textarea", { name: "notes", value: input.notes, rows: 2 })));
+  const notes = el("textarea", { name: "notes", value: input.notes, rows: 5, class: "notes", placeholder: "用途・購入先・注意など" });
+  notes.oninput = () => growTextarea(notes);
+  form.append(el("label", { class: "wide" }, "メモ", notes));
+  // 画面に入ってから高さを合わせる（入る前は scrollHeight が 0）
+  requestAnimationFrame(() => growTextarea(notes));
   const actions = el("div", { class: "actions wide" });
   const save = el("button", { type: "submit", class: "primary" }, part ? "保存" : "登録");
   actions.append(save);
@@ -180,6 +199,12 @@ function renderForm(input: PartInput, part: Part | null): HTMLFormElement {
     await openPart(p.id);
   };
   return form;
+}
+
+/** 書いた分だけ高くする（最低は rows の分。上限を超えたらスクロール） */
+function growTextarea(t: HTMLTextAreaElement) {
+  t.style.height = "auto";
+  t.style.height = `${t.scrollHeight + 2}px`;
 }
 
 function applyHints(form: HTMLFormElement, code: string) {
@@ -270,7 +295,7 @@ async function openPart(id: number | null) {
   if (id === null) {
     pane.replaceChildren(el("h2", {}, "新規登録"), renderForm(emptyInput(), null));
     $<HTMLInputElement>("input[name=name]", pane).focus();
-    renderList();
+    markCurrent();
     return;
   }
   const d = await run(() => api.get(id));
@@ -282,11 +307,14 @@ async function openPart(id: number | null) {
     : "";
   pane.replaceChildren(
     title,
-    el("div", { class: "cols" }, el("div", {}, renderStock(p), renderLabelBox(p)), el("div", {}, renderForm(p, p), ds)),
+    // 在庫とラベルは横に並べ（狭ければ縦）、編集フォーム（メモ）は幅いっぱいに
+    el("div", { class: "cols" }, renderStock(p), renderLabelBox(p)),
+    renderForm(p, p),
+    ds ? el("p", { class: "ds" }, ds) : "",
     el("h3", {}, "記録"),
     renderLogs(d.logs),
   );
-  renderList();
+  markCurrent();
 }
 
 // ---------- 印刷 ----------
@@ -339,6 +367,10 @@ function showPrinter(s: Awaited<ReturnType<typeof api.printerStatus>> | undefine
 function applyTheme(t: Theme) {
   document.documentElement.dataset.theme = t;
   localStorage.setItem("theme", t);
+  // プルダウンの開いた一覧などは GTK が描くので、ウィンドウのテーマも合わせる（null はシステムに合わせる）
+  void getCurrentWindow()
+    .setTheme(t === "system" ? null : t)
+    .catch(() => {});
 }
 
 async function refreshSuggestions() {
@@ -395,7 +427,22 @@ function openSettings() {
   (f.elements.namedItem("offset_y") as HTMLInputElement).value = String(s.offset_y / 8);
   $("#lan-ip").textContent = s.lan_ip;
   void api.dataDir().then((d) => ($("#data-dir").textContent = d));
+  settingsSnapshot = JSON.stringify(settingsFromForm());
+  dlg.returnValue = "";
   dlg.showModal();
+}
+
+/** 開いたとき（または確認用の印刷で保存したとき）の設定画面の中身。変更があるかの判定に使う */
+let settingsSnapshot = "";
+
+/** マスクのクリックや Esc で閉じるとき：変更があれば保存するか聞く */
+async function requestCloseSettings() {
+  const dlg = $<HTMLDialogElement>("#settings");
+  if (JSON.stringify(settingsFromForm()) === settingsSnapshot) return dlg.close("cancel");
+  const a = await askUnsaved();
+  if (a === "save") {
+    if ($<HTMLFormElement>("#settings-form").reportValidity()) dlg.close("save");
+  } else if (a === "discard") dlg.close("cancel");
 }
 
 /** 設定画面の入力から Settings を作る */
@@ -528,6 +575,7 @@ function wire() {
     const s = await run(() => api.settingsSet(settingsFromForm()));
     if (!s) return;
     state.settings = s;
+    settingsSnapshot = JSON.stringify(settingsFromForm());
     designerSettingsChanged();
     if (state.printing) return;
     state.printing = true;
@@ -543,6 +591,10 @@ function wire() {
     if (v === "local" || v === "remote") void resolveConflict(v);
     else state.closing = false;
   };
+  closeOnBackdrop($<HTMLDialogElement>("#settings"), () => void requestCloseSettings());
+  closeOnBackdrop($<HTMLDialogElement>("#unsaved"));
+  closeOnBackdrop($<HTMLDialogElement>("#locations"));
+  closeOnBackdrop($<HTMLDialogElement>("#conflict"));
   $<HTMLDialogElement>("#settings").onclose = () => {
     if ($<HTMLDialogElement>("#settings").returnValue === "save") void saveSettings();
   };
@@ -555,9 +607,13 @@ function wire() {
 }
 
 async function main() {
+  initSelectPopups();
+  initTitlebar();
   wire();
   await listen<number>("part-changed", async (ev) => {
-    toast(`スマホで #${ev.payload} の在庫が変わりました`);
+    toast(`スマホで #${ev.payload} が変わりました`);
+    // 場所の変更で一覧に場所が足されることがある
+    await loadLocations();
     await refreshList();
     if (state.current === ev.payload) await openPart(ev.payload);
   });

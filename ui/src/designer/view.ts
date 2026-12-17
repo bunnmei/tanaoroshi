@@ -160,8 +160,13 @@ function draw() {
   // 倍率
   const wrap = $("#d-stage-wrap");
   if (zoomSetting === "fit") {
-    const avail = Math.max(200, wrap.clientWidth - 48);
-    zoom = Math.max(2, Math.min(10, Math.floor(avail / W)));
+    // 幅と高さの両方に収まる整数倍（狭い画面では 1 倍まで下げる）
+    const cs = getComputedStyle(wrap);
+    const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 8;
+    const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + 8;
+    const aw = Math.max(W, wrap.clientWidth - padX);
+    const ah = Math.max(H, wrap.clientHeight - padY);
+    zoom = Math.max(1, Math.min(10, Math.floor(Math.min(aw / W, ah / H))));
   } else zoom = zoomSetting;
   const c = stage();
   const dpr = window.devicePixelRatio || 1;

@@ -21,7 +21,7 @@
   --toast: #333;
   color-scheme: light;
   font-family: system-ui, "Noto Sans CJK JP", sans-serif;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--text);
   background: var(--bg);
 }
@@ -36,8 +36,9 @@ body {
 }
 header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 18px;
+  gap: 6px 18px;
   padding: 8px 14px;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
@@ -54,6 +55,12 @@ header .server {
 header .server {
   margin-left: auto;
   color: var(--muted);
+  min-width: 0;
+}
+#server-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 header .usb {
   font-size: 0.85em;
@@ -85,7 +92,7 @@ code.error {
 main {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(420px, 1fr) minmax(460px, 1.1fr);
+  grid-template-columns: minmax(340px, 1fr) minmax(0, 1.2fr);
   min-height: 0;
 }
 section {
@@ -98,6 +105,7 @@ section {
 }
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 10px;
@@ -109,6 +117,7 @@ section {
 }
 .toolbar input[type="search"] {
   flex: 1;
+  min-width: 10em;
 }
 .check {
   white-space: nowrap;
@@ -200,6 +209,8 @@ td.id,
 .detail-pane {
   overflow: auto;
   padding: 14px 18px;
+  container-type: inline-size;
+  container-name: detail;
 }
 .detail-pane .empty {
   color: var(--muted);
@@ -222,8 +233,9 @@ h3 {
 }
 .cols {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 16px;
+  align-items: start;
 }
 .stock,
 .label-box,
@@ -252,6 +264,7 @@ h3 {
 }
 .row {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   align-items: center;
   margin-top: 8px;
@@ -273,15 +286,35 @@ code.qr {
 }
 .part-form {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 10px 12px;
 }
 .part-form label {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
+  min-width: 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.93rem;
+}
+.part-form label > input,
+.part-form label > select,
+.part-form .loc-row {
+  width: 100%;
+  min-width: 0;
+}
+/* メモは読みやすく大きく。書いた分だけ伸びる（main.ts の growTextarea） */
+.part-form textarea.notes {
+  font-size: 1.05rem;
+  line-height: 1.6;
+  min-height: 7.5em;
+  max-height: 60vh;
+  padding: 8px 10px;
+  resize: vertical;
+  width: 100%;
+}
+.detail-pane .ds {
+  margin: 0 0 12px;
 }
 .part-form label input,
 .part-form label textarea {
@@ -324,7 +357,16 @@ dialog {
   border: 0;
   border-radius: 12px;
   padding: 18px 22px;
-  width: 480px;
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+}
+/* モーダルの後ろは画面全体を暗くする（クリックで閉じる） */
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+dialog.small {
+  width: min(380px, calc(100vw - 24px));
 }
 dialog label {
   display: flex;
@@ -755,10 +797,12 @@ fieldset.offset .hint {
 }
 .offset-row {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 0 12px;
 }
 .offset-row label {
   flex: 1;
+  min-width: 140px;
 }
 .offset-row input {
   width: 100%;
@@ -823,7 +867,7 @@ fieldset.offset .hint {
   flex: 1;
 }
 #locations {
-  width: 520px;
+  width: min(520px, calc(100vw - 24px));
 }
 #locations .actions {
   display: flex;
@@ -836,4 +880,218 @@ fieldset.offset .hint {
 }
 #loc-label {
   margin-top: 10px;
+}
+
+/* ---------- 画面の幅に合わせる ---------- */
+#parts td:nth-child(4) {
+  overflow-wrap: anywhere;
+}
+#parts td:nth-child(5),
+#parts td:nth-child(6),
+#parts td:nth-child(7) {
+  white-space: nowrap;
+}
+.list-pane {
+  container-type: inline-size;
+  container-name: list;
+  min-width: 0;
+}
+/* 一覧が狭いときは列を減らす（パッケージ → 分類 → 場所の順に隠す） */
+@container list (max-width: 560px) {
+  #parts th:nth-child(6),
+  #parts td:nth-child(6) {
+    display: none;
+  }
+}
+@container list (max-width: 460px) {
+  #parts th:nth-child(3),
+  #parts td:nth-child(3) {
+    display: none;
+  }
+}
+@container list (max-width: 380px) {
+  #parts th:nth-child(7),
+  #parts td:nth-child(7) {
+    display: none;
+  }
+}
+/* 詳細が狭いときは在庫とラベルを縦に */
+@container detail (max-width: 600px) {
+  .cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* ウィンドウが狭いとき：一覧を上、詳細を下に */
+@media (max-width: 860px) {
+  #view-parts {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(200px, 40%) minmax(0, 1fr);
+  }
+  #view-parts .list-pane {
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
+  .detail-pane {
+    padding: 12px;
+  }
+  header {
+    padding: 6px 10px;
+  }
+}
+/* ラベル作成：狭くなったら左右の欄を細く、もっと狭ければ絵を上・欄を下に */
+@media (max-width: 1100px) {
+  main.designer {
+    grid-template-columns: 190px minmax(0, 1fr) 250px;
+  }
+}
+@media (max-width: 860px) {
+  main.designer {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 40%);
+    grid-template-areas:
+      "center center"
+      "left props";
+  }
+  main.designer .d-center {
+    grid-area: center;
+  }
+  main.designer .d-left {
+    grid-area: left;
+    border-top: 1px solid var(--line);
+  }
+  main.designer .d-props {
+    grid-area: props;
+    border-top: 1px solid var(--line);
+  }
+  main.designer .d-center {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .d-stage-wrap {
+    padding: 12px;
+    min-height: 0;
+  }
+  .d-center > .hint {
+    display: none;
+  }
+  .d-toolbar,
+  .d-bottom {
+    padding: 6px 10px;
+    gap: 6px 10px;
+  }
+}
+#parts th {
+  white-space: nowrap;
+}
+/* 枚数は数字 2 桁ぶんで足りる */
+.label-box .row input[type="number"],
+#loc-label input[type="number"] {
+  flex: 0 0 4.5em;
+}
+/* 狭くて低い画面：ラベル作成は絵を優先 */
+@media (max-width: 860px) and (max-height: 700px) {
+  main.designer {
+    grid-template-rows: minmax(0, 1fr) minmax(0, 30%);
+  }
+}
+
+/* ---------- プルダウンの開いた一覧（select.ts。標準の一覧は OS の色になるため自前で描く） ---------- */
+.select-pop {
+  position: fixed;
+  z-index: 1000;
+  overflow-y: auto;
+  padding: 4px 0;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  font-size: 0.95rem;
+}
+.select-pop .opt {
+  padding: 5px 12px;
+  white-space: nowrap;
+  cursor: default;
+}
+.select-pop .opt.in-group {
+  padding-left: 22px;
+}
+.select-pop .opt.selected {
+  font-weight: 600;
+}
+.select-pop .opt.active {
+  background: var(--accent);
+  color: #fff;
+}
+.select-pop .opt.disabled {
+  color: var(--faint);
+}
+.select-pop .group {
+  padding: 6px 12px 2px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* ---------- 自前のタイトルバー（titlebar.ts。OS の枠は出さない） ---------- */
+header {
+  position: relative;
+  padding-right: 136px; /* 右上のウィンドウ操作ぶん */
+  user-select: none;
+  -webkit-user-select: none;
+}
+header code {
+  user-select: text;
+  -webkit-user-select: text;
+}
+.win-controls {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  display: flex;
+  gap: 4px;
+}
+.win-controls button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+.win-controls button:hover:not(:disabled) {
+  background: var(--btn-hover);
+  color: var(--text);
+}
+.win-controls button.close:hover {
+  background: var(--red);
+  color: #fff;
+}
+.win-controls svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+.win-controls .i-restore,
+.maximized .win-controls .i-max {
+  display: none;
+}
+.maximized .win-controls .i-restore {
+  display: block;
+}
+/* 枠がないので、ウィンドウのふちに細い線を引く（最大化中は引かない） */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  border: 1px solid var(--border);
+  pointer-events: none;
+  z-index: 2000;
+}
+.maximized body::after {
+  display: none;
 }

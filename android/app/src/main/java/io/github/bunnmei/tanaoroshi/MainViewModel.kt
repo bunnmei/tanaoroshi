@@ -50,6 +50,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var categories by mutableStateOf<Map<String, String>>(emptyMap())
         private set
 
+    /** 保管場所の一覧（場所を変えるダイアログ用） */
+    var locations by mutableStateOf<kotlin.collections.List<Location>>(emptyList())
+        private set
+
     /** 保管場所の画面のパーツ */
     var locationParts by mutableStateOf<kotlin.collections.List<Part>>(emptyList())
         private set
@@ -185,6 +189,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 part = api().adjust(p.id, delta, reason)
                 logs = api().get(p.id).second
                 message = "#${p.id} を ${if (delta > 0) "+" else ""}$delta → ${part?.qty}"
+            } catch (e: ApiException) {
+                message = e.message
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    /** 場所を変えるダイアログを開くとき：PC の一覧を読む */
+    fun loadLocations() {
+        viewModelScope.launch {
+            try {
+                locations = api().locations()
+            } catch (e: ApiException) {
+                message = e.message
+            }
+        }
+    }
+
+    /** いま開いているパーツの場所を変える */
+    fun setLocation(name: String) {
+        val p = part ?: return
+        if (busy) return
+        viewModelScope.launch {
+            busy = true
+            try {
+                part = api().setLocation(p.id, name.trim())
+                message = "#${p.id} の場所 → ${part?.location?.ifEmpty { "なし" }}"
             } catch (e: ApiException) {
                 message = e.message
             } finally {
