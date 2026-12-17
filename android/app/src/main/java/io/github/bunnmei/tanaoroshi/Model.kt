@@ -31,6 +31,9 @@ data class StockLog(
 
 data class Category(val code: String, val name: String)
 
+/** 保管場所（count はその場所のパーツの数） */
+data class Location(val name: String, val count: Long)
+
 object Parse {
     fun part(o: JSONObject) = Part(
         id = o.getLong("id"),
@@ -70,12 +73,29 @@ object Parse {
         return List(a.length()) { a.getJSONObject(it).let { c -> Category(c.getString("code"), c.getString("name")) } }
     }
 
+    fun locations(s: String): List<Location> = JSONArray(s).let { a ->
+        List(a.length()) { a.getJSONObject(it).let { o -> Location(o.getString("name"), o.optLong("count")) } }
+    }
+
     /** サーバのエラー {"error": "..."} の中身 */
     fun error(s: String): String? = runCatching { JSONObject(s).optString("error") }.getOrNull()?.takeIf { it.isNotEmpty() }
 }
 
 object Links {
     private val PART_PATH = Regex("""/p/(\d+)/?$""", RegexOption.IGNORE_CASE)
+    private val LOCATION_PATH = Regex("""/l/([^/?#]+)/?$""", RegexOption.IGNORE_CASE)
+
+    /**
+     * 保管場所のラベルの QR から場所の名前を取り出す。
+     * QR は "HTTP://192.168.0.10:8080/L/%E7%AE%B1A-3" のように、英大文字・数字・-. 以外が %XX。
+     */
+    fun locationName(text: String): String? {
+        val t = text.trim()
+        if (!t.startsWith("http", ignoreCase = true)) return null
+        val raw = LOCATION_PATH.find(t.substringBefore('?').substringBefore('#'))?.groupValues?.get(1) ?: return null
+        // URLDecoder は + を空白にするが、PC は + も %2B にするので問題ない
+        return runCatching { java.net.URLDecoder.decode(raw, "UTF-8") }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }
 
     /**
      * ラベルの QR からパーツの ID を取り出す。
@@ -105,9 +125,21 @@ object Links {
         return "$scheme://$host:$port"
     }
 
-    /** ラベルの QR の URL から PC のアドレスを取り出す（パーツの URL でなければ null） */
+    /** USB（adb reverse）でつないだときの PC のアドレス。ポートは Wi-Fi の設定と同じ */
+    fun usbBase(base: String): String {
+        val port = Regex(""":(\d+)$""").find(base)?.groupValues?.get(1) ?: "8080"
+        return "http://127.0.0.1:$port"
+    }
+
+    fun isUsb(base: String): Boolean = base.startsWith("http://127.0.0.1:") || base.startsWith("http://localhost:")
+
+    /** 試す順：USB → 設定した PC（同じなら 1 つ） */
+    fun candidates(base: String): List<String> = listOf(usbBase(base), base).distinct()
+
+    /** ラベルの QR の URL から PC のアドレスを取り出す（パーツ・保管場所の URL でなければ null） */
     fun baseFromQr(text: String): String? {
-        if (partId(text) == null || !text.trim().startsWith("http", ignoreCase = true)) return null
+        if (partId(text) == null && locationName(text) == null) return null
+        if (!text.trim().startsWith("http", ignoreCase = true)) return null
         return normalizeBase(text)
     }
 }

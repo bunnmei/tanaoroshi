@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- macOS の Info.plist に足す項目（tauri build が自動で混ぜる） -->
+<plist version="1.0">
+<dict>
+  <key>NSBluetoothAlwaysUsageDescription</key>
+  <string>ラベルプリンタ（Phomemo Q30）に Bluetooth でつないで印刷します。</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>同じ Wi-Fi のスマホから在庫を見たり ± したりするためのサーバを動かします。</string>
+</dict>
+</plist>

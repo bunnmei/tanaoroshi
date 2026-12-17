@@ -37,6 +37,7 @@
         <li><a href="#printer">Prepare the printer</a></li>
         <li><a href="#register">Register parts</a></li>
         <li><a href="#print">Print labels</a></li>
+        <li><a href="#designer">Design your own labels</a></li>
         <li><a href="#phone">Adjust stock from your phone</a></li>
         <li><a href="#android">Android app</a></li>
         <li><a href="#sync">Sync with another PC</a></li>
@@ -80,7 +81,7 @@
           <tr><td>Category</td><td>Pick one from the table below</td></tr>
           <tr><td>Value</td><td>Use KiCad style so it matches your BOMs (e.g. <code>10k</code>, <code>100n</code>)</td></tr>
           <tr><td>Package</td><td>e.g. <code>0603</code>, <code>SOT-23</code>, <code>DIP-8</code>. SMD vs THT is implied by the package, so there is no separate field</td></tr>
-          <tr><td>Location</td><td>e.g. <code>Box A-3</code>. Printed on the 4th line with the ID</td></tr>
+          <tr><td>Location</td><td>Pick from your own list (e.g. <code>Box A-3</code>; see <a href="#locations">Locations and location labels</a>). Shown on line 4 of the label with the ID</td></tr>
           <tr><td>Qty / Min qty</td><td>The count turns red below the minimum (0 = no check)</td></tr>
           <tr><td>Datasheet URL / Notes</td><td>Shown on the phone page</td></tr>
         </tbody>
@@ -124,10 +125,36 @@
     </ol>
     <p>The QR code contains <code>HTTP://&lt;PC IP&gt;:8080/P/&lt;ID&gt;</code>, upper-cased so it fits in 12 mm.</p>
 
-    <h2 id="phone">5. Adjust stock from your phone</h2>
+    <h3 id="locations">Locations and location labels</h3>
+    <p>The location is picked from a dropdown. Open the list with “編集” (Edit) next to it, or “＋ 場所を追加・編集…” at the end of the dropdown. The list starts with the locations your parts already use.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Action</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td>Add</td><td>Type in the box and press Enter. If you opened the list from the dropdown, the new location is selected</td></tr>
+          <tr><td>Rename</td><td>Edit the name and press Enter. Every part in that location is updated</td></tr>
+          <tr><td>↑ ↓</td><td>Change the order (the dropdown order)</td></tr>
+          <tr><td>外す (Remove)</td><td>Press twice to remove it from the list. Parts keep their location text, shown as “（一覧にない）” (not in list)</td></tr>
+          <tr><td>ラベル (Label)</td><td>Shows a preview of the location label. Choose the length (30 / 40 / 50 mm) and copies, then print. Longer labels get larger text (up to the size where 7 characters fit)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Scanning a location label's QR (<code>HTTP://&lt;PC IP&gt;:8080/L/&lt;location&gt;</code>) with the phone camera or the Android app shows the parts stored there. The QR contains the name, so reprint the label after renaming.</p>
+
+    <h2 id="designer">5. Design your own labels</h2>
+    <p>Switch to “ラベル作成” (Label maker) in the header to design any label and print it on the Q30 — cable tags, drawer headings, logo stickers and so on.</p>
+    <ol class="steps">
+      <li><strong>Choose the length</strong>12×30 / 40 / 50 mm, or any length from 5 to 200 mm. The height is always 12 mm (96 dots).</li>
+      <li><strong>Add items from the left</strong>Text, QR, image (SVG / PNG / JPEG), frame and line. Images can also be dropped or pasted with Ctrl+V; pasting a URL makes a QR code.</li>
+      <li><strong>Drag to move, use the corners to resize</strong>Items snap to the center. Fine-tune in the right panel (position in mm, text size in dots).</li>
+      <li><strong>What you see is what prints</strong>The canvas shows the exact black-and-white result, with an actual-size preview below. Set the number of copies and print.</li>
+    </ol>
+    <p>Your design is saved automatically, and you can keep favorites as named templates. Ctrl+Z undoes.</p>
+
+    <h2 id="phone">6. Adjust stock from your phone</h2>
     <ol class="steps">
       <li><strong>Join the same Wi-Fi as the PC</strong>The phone page URL (e.g. <code>http://192.168.0.10:8080/</code>) is shown at the top of the app.</li>
-      <li><strong>Scan the QR code with the camera</strong>Open the link to see the part.</li>
+      <li><strong>Scan the QR code with the camera</strong>Open the link to see the part. A location label opens the list of parts stored there.</li>
       <li><strong>Use the buttons</strong><code>−10</code> <code>−1</code> <code>+1</code> <code>+10</code>, or enter a number and reason and press “使う” (use) / “補充” (restock). The PC updates immediately and the log says “スマホ” (phone).</li>
     </ol>
     <div class="callout callout--warn">
@@ -135,20 +162,20 @@
       <p>The QR code contains the PC's IP address. If it changes, the labels you've stuck on stop working. Reserve the PC's address in your router's DHCP settings.</p>
     </div>
 
-    <h2 id="android">6. Android app</h2>
+    <h2 id="android">7. Android app</h2>
     <p>Does the same as the phone page, but with a built-in camera so you can scan label after label. Parts are registered and edited on the PC; the Android app only <strong>searches, scans labels and adjusts stock</strong>. The data lives on the PC, so it works <strong>only while the PC app is running</strong>.</p>
     <ol class="steps">
       <li><strong>Enter the PC address</strong>On first launch the settings screen opens. Enter the address shown after “スマホ:” at the top of the PC app (e.g. <code>192.168.0.10:8080</code>) and tap the connect button. Scanning one label also sets it.</li>
       <li><strong>Allow permissions</strong>Camera, and “Nearby devices” (needed on Android 17+ to reach a PC on the LAN).</li>
-      <li><strong>Scan → ± → scan next</strong>Tap the QR button at the top right, scan a label, adjust with <code>−1</code> <code>+1</code> etc., then “scan the next label”.</li>
+      <li><strong>Scan → ± → scan next</strong>Tap the QR button at the top right, scan a label, adjust with <code>−1</code> <code>+1</code> etc., then “scan the next label”. A location label opens the list of parts stored there (going back from a part returns to that list).</li>
     </ol>
     <div class="callout">
       <span class="callout__title">Labels keep working when the PC changes</span>
       <p>The Android app takes only the part number from the QR and asks the PC you configured. Even if the PC's IP changes or you move to another PC, you don't need to reprint labels (the phone's standard camera still uses the original IP).</p>
     </div>
 
-    <h2 id="sync">7. Sync with another PC</h2>
-    <p>Keep your stock in a git repository (e.g. on GitHub) to use the same data on another PC. It is stored as text (<code>parts.json</code> and <code>stock_log.json</code>), so you can read the diffs on GitHub.</p>
+    <h2 id="sync">8. Sync with another PC</h2>
+    <p>Keep your stock in a git repository (e.g. on GitHub) to use the same data on another PC. It is stored as text (<code>parts.json</code>, <code>stock_log.json</code> and <code>locations.json</code>), so you can read the diffs on GitHub.</p>
     <ol class="steps">
       <li><strong>Create a private repository</strong>e.g. <code>tanaoroshi-data</code> (it can stay empty).</li>
       <li><strong>Let git on the PC push to it</strong>Add an SSH key to GitHub, or run <code>gh auth login</code> and then <code>gh auth setup-git</code>. The app never asks for a password, so make sure you can push from a terminal.</li>
@@ -161,7 +188,7 @@
       <p>Nothing is merged automatically: you choose “keep this PC” or “keep the repository”. The other side is not lost — it stays in the repository history and in this PC's backups (<code>backups/</code> in the data folder). Closing the app when you're done (which syncs) avoids conflicts.</p>
     </div>
 
-    <h2 id="settings">8. Settings</h2>
+    <h2 id="settings">9. Settings</h2>
     <div class="table-wrap">
       <table>
         <thead><tr><th>Item</th><th>Meaning</th></tr></thead>
@@ -172,11 +199,12 @@
           <tr><td>Phone server port</td><td>Default 8080. Restart the app after changing it</td></tr>
           <tr><td>Printer MAC</td><td>Empty = find a nearby Phomemo. Filled in automatically after the first connection</td></tr>
           <tr><td>Sync git repository</td><td>Empty = no sync. See <a href="#sync">Sync with another PC</a></td></tr>
+          <tr><td>Print offset</td><td>Horizontal / vertical in mm (±4 mm). Use “確認用を印刷” (print calibration) to print a border and ruler, then decide. Also opens from “位置の調整…” in the label maker</td></tr>
         </tbody>
       </table>
     </div>
 
-    <h2 id="trouble">9. Troubleshooting</h2>
+    <h2 id="trouble">10. Troubleshooting</h2>
     <div class="table-wrap">
       <table>
         <thead><tr><th>Problem</th><th>What to do</th></tr></thead>
@@ -187,7 +215,9 @@
           <tr><td>The URL at the top says it can't start</td><td>Another program uses the port. Change it in Settings and restart the app</td></tr>
           <tr><td>The Android app can't reach the PC</td><td>Check that the PC app is running, that you're on the same Wi-Fi and that the address is right. On Android 17+ the “Nearby devices” permission is also required</td></tr>
           <tr><td>Sync fails with “git … failed”</td><td>Check that you can <code>git clone</code> the same repository in a terminal. If not, set up an SSH key or <code>gh auth setup-git</code></td></tr>
+          <tr><td>The print is slightly off the label</td><td>In settings, use “印刷位置の調整” (print offset): print the calibration label and shift in mm opposite to the cut-off edge. It applies to both inventory labels and the label maker. The strip you shift away cannot be printed, so labels are drawn inside it; the label maker shows it in red and warns elements that overlap it</td></tr>
           <tr><td>Text is cut off with “…”</td><td>12×30 mm fits fewer characters per line. Shorten the text or use 12×40 mm labels</td></tr>
+          <tr><td>Japanese input: the text being converted is invisible, or “＿” can't be typed</td><td>Happens on Wayland with fcitx5 / IBus. The app switches the input method automatically at start-up; make sure it isn't started with <code>TANAOROSHI_KEEP_IM</code> set (that disables the switch)</td></tr>
         </tbody>
       </table>
     </div>

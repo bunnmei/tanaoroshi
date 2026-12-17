@@ -40,6 +40,7 @@
         <li><a href="#printer">プリンタの準備</a></li>
         <li><a href="#register">パーツを登録する</a></li>
         <li><a href="#print">ラベルを印刷する</a></li>
+        <li><a href="#designer">自由なラベルを作る</a></li>
         <li><a href="#phone">スマホで在庫を ± する</a></li>
         <li><a href="#android">Android アプリ</a></li>
         <li><a href="#sync">別の PC と同期する</a></li>
@@ -83,7 +84,7 @@
           <tr><td>分類</td><td>下の表から選びます</td></tr>
           <tr><td>値</td><td>KiCad の書き方にそろえると、部品表と照らし合わせやすくなります（例: <code>10k</code>、<code>100n</code>）</td></tr>
           <tr><td>パッケージ</td><td>例: <code>0603</code>、<code>SOT-23</code>、<code>DIP-8</code>。SMD か THT かはパッケージ名でわかるので別の欄はありません</td></tr>
-          <tr><td>保管場所</td><td>例: <code>箱A-3</code>、<code>引出し2</code>。ラベルの 4 行目に ID と一緒に出ます</td></tr>
+          <tr><td>保管場所</td><td>一覧から選びます（例: <code>箱A-3</code>、<code>引出し2</code>）。一覧は自分で作ります（<a href="#locations">保管場所の一覧とラベル</a>）。ラベルの 4 行目に ID と一緒に出ます</td></tr>
           <tr><td>数量・最低数量</td><td>最低数量を下回ると赤で表示されます（0 なら判定しません）</td></tr>
           <tr><td>データシート URL・メモ</td><td>スマホのページから開けます</td></tr>
         </tbody>
@@ -127,10 +128,47 @@
     </ol>
     <p>QR の中身は <code>HTTP://&lt;PC の IP&gt;:8080/P/&lt;ID&gt;</code> です。12 mm の幅に収めるため、英大文字にして小さくしています。</p>
 
-    <h2 id="phone">5. スマホで在庫を ± する</h2>
+    <h3 id="locations">保管場所の一覧とラベル</h3>
+    <p>保管場所はプルダウンから選びます。一覧は、保管場所の横の「編集」か、プルダウンの「＋ 場所を追加・編集…」で開きます。最初は、登録済みのパーツで使っている場所から作られます。</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>操作</th><th>内容</th></tr></thead>
+        <tbody>
+          <tr><td>追加</td><td>下の欄に書いて Enter。プルダウンから開いたときは、追加した場所がそのまま選ばれます</td></tr>
+          <tr><td>名前を変える</td><td>名前の欄を書き換えて Enter。その場所のパーツもまとめて変わります</td></tr>
+          <tr><td>↑ ↓</td><td>並び順（プルダウンの順番）を変えます</td></tr>
+          <tr><td>外す</td><td>もう一度押すと一覧から外れます。パーツの場所の値は残り、プルダウンに「（一覧にない）」と出ます</td></tr>
+          <tr><td>ラベル</td><td>場所のラベルのプレビューが出ます。長さ（30 / 40 / 50 mm）と枚数を選んで印刷します。長いほど文字が大きくなります（7 文字が入る大きさまで）</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>場所のラベルの QR（<code>HTTP://&lt;PC の IP&gt;:8080/L/&lt;場所&gt;</code>）をスマホのカメラか Android アプリで読むと、その場所にあるパーツの一覧が出ます。QR には場所の名前が入っているので、名前を変えたら印刷し直します。</p>
+
+    <h2 id="designer">5. 自由なラベルを作る</h2>
+    <p>ヘッダーの「ラベル作成」に切り替えると、在庫とは関係なく、好きなラベルを作って Q30 で印刷できます。ケーブルの名札、引き出しの見出し、ロゴ入りのシールなどに。</p>
+    <ol class="steps">
+      <li><strong>ラベルの長さを選ぶ</strong>12×30 / 40 / 50 mm、または長さを指定（5〜200 mm）。高さはいつも 12 mm（96 ドット）です。</li>
+      <li><strong>左の「追加」から置く</strong>文字・QR・画像（SVG / PNG / JPEG）・枠・線。画像はドラッグ＆ドロップや Ctrl+V でも追加できます。URL を貼り付けると QR になります。</li>
+      <li><strong>ドラッグで動かし、四隅で大きさを変える</strong>真ん中に近づけると吸い付きます。細かい調整は右のパネルで（位置は mm、文字の大きさはドット）。</li>
+      <li><strong>見たまま印刷</strong>画面は印刷される白黒そのままです。下の「実寸」で実際の大きさも確かめられます。枚数を決めて「印刷」。</li>
+    </ol>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>要素</th><th>できること</th></tr></thead>
+        <tbody>
+          <tr><td>文字</td><td>複数行、フォント（ゴシック・明朝・等幅）、太字、揃え、枠に合わせて自動で縮める、線の太さ、白抜き</td></tr>
+          <tr><td>QR</td><td>URL や文字、誤り訂正（L〜H）。マスはいつも整数ドットでくっきり。小さすぎると赤で知らせます</td></tr>
+          <tr><td>画像</td><td>「くっきり」（ロゴ・線画・SVG）と「写真」（点の濃淡）、濃さ、比率を保つ、白抜き</td></tr>
+          <tr><td>枠・線</td><td>線の太さ、角の丸み、塗りつぶし</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>作ったものは自動で保存され、次に開いたときも残っています。よく使う形は「テンプレート」に名前を付けて保存できます。Ctrl+Z で元に戻せます。</p>
+
+    <h2 id="phone">6. スマホで在庫を ± する</h2>
     <ol class="steps">
       <li><strong>PC と同じ Wi-Fi につなぐ</strong>アプリの画面上に、スマホ用のページの URL（例 <code>http://192.168.0.10:8080/</code>）が出ています。</li>
-      <li><strong>標準カメラで QR を読む</strong>出てきたリンクを開くと、そのパーツのページが開きます。</li>
+      <li><strong>標準カメラで QR を読む</strong>出てきたリンクを開くと、そのパーツのページが開きます。保管場所のラベルなら、その場所のパーツの一覧が開きます。</li>
       <li><strong>ボタンで増減する</strong><code>−10</code> <code>−1</code> <code>+1</code> <code>+10</code>、または数と理由を入れて「使う」「補充」。PC の画面にもすぐ反映され、記録に「スマホ」と残ります。</li>
     </ol>
     <div class="callout callout--warn">
@@ -138,20 +176,20 @@
       <p>QR には PC の IP アドレスが入っています。IP が変わると、貼ったラベルからページが開けなくなります。ルーターの設定で PC の IP を固定（DHCP の予約）してください。</p>
     </div>
 
-    <h2 id="android">6. Android アプリ</h2>
+    <h2 id="android">7. Android アプリ</h2>
     <p>ブラウザのページと同じことを、アプリの中のカメラで続けて行えます。パーツの登録・編集は PC で行い、Android では<strong>検索・ラベルの読み取り・在庫の ±</strong> だけを行います。データは PC にあるので、<strong>PC のアプリが起動しているときだけ</strong>使えます。</p>
     <ol class="steps">
       <li><strong>PC のアドレスを入れる</strong>初めて開くと設定画面になります。PC の画面上の「スマホ:」のアドレス（例 <code>192.168.0.10:8080</code>）を入れて「つないで保存」。ラベルを 1 枚読むだけでも設定できます。</li>
       <li><strong>許可する</strong>カメラと「付近のデバイス」（Android 17 以降で LAN の PC につなぐのに必要）を許可します。</li>
-      <li><strong>読む → ± → 次を読む</strong>右上の QR ボタンでラベルを読むと、そのパーツが開きます。<code>−1</code> <code>+1</code> などで増減し、「次のラベルを読む」で続けられます。</li>
+      <li><strong>読む → ± → 次を読む</strong>右上の QR ボタンでラベルを読むと、そのパーツが開きます。<code>−1</code> <code>+1</code> などで増減し、「次のラベルを読む」で続けられます。保管場所のラベルを読むと、その場所のパーツの一覧が開きます（そこから開いたパーツは、戻ると一覧に戻ります）。</li>
     </ol>
     <div class="callout">
       <span class="callout__title">PC が替わってもラベルはそのまま</span>
       <p>Android アプリは QR からパーツの番号だけを使い、問い合わせ先は設定した PC にします。PC の IP が変わったり別の PC に移ったりしても、ラベルを貼り替える必要はありません（標準カメラで開くときは元の IP のままです）。</p>
     </div>
 
-    <h2 id="sync">7. 別の PC と同期する</h2>
-    <p>在庫のデータを GitHub などの git リポジトリに置いておくと、別の PC でも同じデータを使えます。中身は <code>parts.json</code> と <code>stock_log.json</code> のテキストなので、GitHub で変更の差分も見られます。</p>
+    <h2 id="sync">8. 別の PC と同期する</h2>
+    <p>在庫のデータを GitHub などの git リポジトリに置いておくと、別の PC でも同じデータを使えます。中身は <code>parts.json</code>・<code>stock_log.json</code>・<code>locations.json</code>（保管場所の一覧）のテキストなので、GitHub で変更の差分も見られます。</p>
     <ol class="steps">
       <li><strong>非公開のリポジトリを作る</strong>例: <code>tanaoroshi-data</code>（空のままで構いません）。</li>
       <li><strong>PC の git から push できるようにする</strong>SSH 鍵を GitHub に登録するか、<code>gh auth login</code> のあと <code>gh auth setup-git</code> を実行します。アプリはパスワードを聞かないので、ターミナルで push できる状態にしておきます。</li>
@@ -164,7 +202,7 @@
       <p>自動では混ぜずに「この PC を残す」「リポジトリを残す」を選ぶ画面が出ます。残さなかった方も、リポジトリの履歴と、この PC のバックアップ（データの場所の <code>backups/</code>）に残ります。2 台を同時に使うときは、使い終わったらアプリを閉じる（同期する）習慣にすると食い違いが起きません。</p>
     </div>
 
-    <h2 id="settings">8. 設定</h2>
+    <h2 id="settings">9. 設定</h2>
     <div class="table-wrap">
       <table>
         <thead><tr><th>項目</th><th>内容</th></tr></thead>
@@ -175,11 +213,12 @@
           <tr><td>スマホ用サーバのポート</td><td>既定は 8080。変えたらアプリを起動し直します</td></tr>
           <tr><td>プリンタの MAC</td><td>空なら近くの Phomemo を探します。一度つなぐと自動で入ります</td></tr>
           <tr><td>同期先の git リポジトリ</td><td>空なら同期しません。<a href="#sync">別の PC と同期する</a>を参照</td></tr>
+          <tr><td>印刷位置の調整</td><td>横・縦を mm で（±4 mm）。「確認用を印刷」で外周の線と目盛りを印刷して決めます。ラベル作成の下の「位置の調整…」からも開けます</td></tr>
         </tbody>
       </table>
     </div>
 
-    <h2 id="trouble">9. 困ったときは</h2>
+    <h2 id="trouble">10. 困ったときは</h2>
     <div class="table-wrap">
       <table>
         <thead><tr><th>症状</th><th>対処</th></tr></thead>
@@ -190,7 +229,9 @@
           <tr><td>画面上の URL が「起動できません」</td><td>ほかのアプリが同じポートを使っています。設定でポートを変えて、アプリを起動し直します</td></tr>
           <tr><td>Android アプリが「PC につながりません」</td><td>PC のアプリが起動しているか、同じ Wi-Fi か、設定のアドレスが合っているかを確かめます。Android 17 以降は「付近のデバイス」の許可も必要です</td></tr>
           <tr><td>同期で「git … に失敗しました」</td><td>ターミナルで同じリポジトリを <code>git clone</code> できるか確かめます。できなければ SSH 鍵か <code>gh auth setup-git</code> を設定します</td></tr>
+          <tr><td>印刷がラベルから少しずれる・端が欠ける</td><td>設定の「印刷位置の調整」で「確認用を印刷」し、線が欠けた方向と逆向きに mm で調整します（在庫のラベルとラベル作成の両方に効きます）。ずらした分の端は印刷されないので、ラベルはその内側に描きます。ラベル作成では赤く表示され、かかった要素に警告が出ます</td></tr>
           <tr><td>文字が「…」で切れる</td><td>12×30 mm は 1 行に入る文字が少なめです。短く書くか、12×40 mm のラベルを使います</td></tr>
+          <tr><td>日本語を入力すると変換中の文字が見えない・「＿」が打てない</td><td>Wayland で fcitx5 / IBus を使っていると起きます。アプリは起動時に入力の方式を自動で切り替えて防いでいます。それでも起きるときは、環境変数 <code>TANAOROSHI_KEEP_IM</code> を付けて起動していないか確かめます（付けると切り替えません）</td></tr>
         </tbody>
       </table>
     </div>

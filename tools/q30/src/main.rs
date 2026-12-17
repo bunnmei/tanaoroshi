@@ -107,6 +107,9 @@ enum Cmd {
         /// 印刷せず PNG に書き出す
         #[arg(long)]
         preview: Option<std::path::PathBuf>,
+        /// 保管場所のラベルの形（1 行目を入るいちばん大きな文字で）。例: --big --qr <URL> --line 箱A-3
+        #[arg(long)]
+        big: bool,
         #[command(flatten)]
         p: PrintOpts,
     },
@@ -144,6 +147,12 @@ struct PrintOpts {
     /// 送るバイト列を表示するだけで印刷しない
     #[arg(long)]
     dry_run: bool,
+    /// 印刷位置の調整（ドット、読む向き。+ で右）。アプリの設定「印刷位置の調整」と同じ
+    #[arg(long, default_value_t = 0, allow_hyphen_values = true)]
+    offset_x: i32,
+    /// 印刷位置の調整（ドット、読む向き。+ で下）
+    #[arg(long, default_value_t = 0, allow_hyphen_values = true)]
+    offset_y: i32,
     /// 濃度・用紙の後に足すコマンド（16 進。繰り返し可。例: --pre "1b 4e 0d 01"）
     #[arg(long = "pre")]
     pre: Vec<String>,
@@ -290,7 +299,7 @@ fn job_for(label: &Bitmap, o: &PrintOpts) -> proto::Job {
         MediaArg::Gap => Media::Gap,
         MediaArg::Continuous => Media::Continuous,
     };
-    let mut job = proto::build_job(label, rot, o.density, media);
+    let mut job = proto::build_job(&label.shifted(o.offset_x, o.offset_y), rot, o.density, media);
     for h in &o.pre {
         match proto::parse_hex(h) {
             Some(b) => job.preamble.push(b),
@@ -496,7 +505,7 @@ async fn main() -> Result<()> {
             let label = load_image(path, o.len_dots(), o.width_dots, *threshold)?;
             print_bitmap(&cli, &label, o).await?;
         }
-        Cmd::PrintLabel { id, base, qr, lines, min_module, font, preview, p: o } => {
+        Cmd::PrintLabel { id, base, qr, lines, min_module, font, preview, big, p: o } => {
             let f = match font {
                 Some(path) => label::load_font(path, label::DEFAULT_FONT_INDEX)?,
                 None => label::find_font()?,
@@ -506,13 +515,18 @@ async fn main() -> Result<()> {
                 head_dots: o.width_dots,
                 min_module: *min_module,
                 ..Default::default()
-            };
+            }
+            .with_offset(o.offset_x);
             let content = label::Content {
                 qr: qr.clone().unwrap_or_else(|| label::part_url(base, *id)),
                 lines: if lines.is_empty() { vec![format!("#{id}")] } else { lines.clone() },
             };
             println!("QR: {}", content.qr);
-            let img = label::render(&spec, &content, &f)?;
+            let img = if *big {
+                label::render_big(&spec, &content.qr, content.lines.first().map_or("", |s| s.as_str()), &f)?
+            } else {
+                label::render(&spec, &content, &f)?
+            };
             if let Some(out) = preview {
                 save_png(&img, out)?;
                 println!("{} に書き出しました（{}×{}）", out.display(), img.w, img.h);

@@ -70,6 +70,7 @@ fun App(vm: MainViewModel = viewModel()) {
                         when (s) {
                             is Screen.List -> "Tanaoroshi"
                             is Screen.Detail -> "#${s.id}"
+                            is Screen.Location -> "📦 ${s.name}"
                             is Screen.Scan -> "ラベルを読む"
                             is Screen.Settings -> "設定"
                         },
@@ -101,6 +102,7 @@ fun App(vm: MainViewModel = viewModel()) {
         when (s) {
             is Screen.List -> ListScreen(vm, m)
             is Screen.Detail -> DetailScreen(vm, m)
+            is Screen.Location -> LocationScreen(vm, s.name, m)
             is Screen.Scan -> ScanScreen(onText = vm::onScanned, modifier = m)
             is Screen.Settings -> SettingsScreen(vm, m)
         }

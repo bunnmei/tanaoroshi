@@ -1,5 +1,5 @@
 // DOM に依存しない小さな関数（ui/tests でテストする）
-import type { Category, PartInput, StockLog } from "./api";
+import type { Category, PartInput, StockLog, UsbInfo } from "./api";
 
 export const emptyInput = (): PartInput => ({
   name: "",
@@ -56,4 +56,16 @@ export function categoryOptions(cats: Category[], current: string): { value: str
 export function hintsFor(cats: Category[], code: string): { value: string; package: string } {
   const c = cats.find((x) => x.code === code);
   return c ? { value: `例: ${c.value_hint}`, package: `例: ${c.package_hint}` } : { value: "", package: "" };
+}
+
+/** ヘッダーの USB の表示（adb reverse でつないだスマホ） */
+export function usbLabel(u: UsbInfo): { text: string; cls: string; title: string } {
+  if (!u.adb || u.devices.length === 0) return { text: "", cls: "", title: "" };
+  const ok = u.devices.filter((d) => d.ok);
+  const bad = u.devices.find((d) => !d.ok);
+  if (ok.length) {
+    const names = ok.map((d) => d.model || d.serial).join(", ");
+    return { text: `USB: ${names}`, cls: "ok", title: "スマホのアプリは 127.0.0.1 で PC につながります" };
+  }
+  return { text: "USB: 未許可", cls: "warn", title: bad?.error ?? "" };
 }

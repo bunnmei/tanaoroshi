@@ -1,9 +1,10 @@
 # parts_management — AI向けガイド
 
 ## この製品
-Tanaoroshi：電子パーツの在庫管理デスクトップアプリ（Tauri＋Rust、Linux 専用）。Phomemo Q30 に BLE で QR ラベルを印刷し、スマホは LAN のページ（/p/<id>）か Android アプリ（android/、Compose）で在庫を ± する。DB は git リポジトリ（JSON）と同期できる（core/sync）。
+Tanaoroshi：電子パーツの在庫管理デスクトップアプリ（Tauri＋Rust。Linux・Windows・macOS）。Phomemo Q30 に BLE で QR ラベル（パーツ・保管場所・自由なラベル）を印刷し、スマホは LAN のページ（/p/<id>・/L/<場所>）か Android アプリ（android/、Compose）で在庫を ± する。DB は git リポジトリ（JSON）と同期できる（core/sync）。
+Tauri のコマンドは src-tauri/src/ の機能別モジュール、画面は ui/src/（ラベル作成は ui/src/designer/）。
 Android のビルドは JAVA_HOME=/opt/android-studio/jbr。
-Q30 のプロトコルと BlueZ の注意点は README.md と docs/research/q30-protocol.md。
+Q30 のプロトコルと BlueZ の注意点は README.md と docs/research/q30-protocol.md。BLE は Linux が bluer、Windows・macOS が btleplug（core/printer/src/ble/、`--features phomemo/btleplug` で Linux でも btleplug を試せる）。OS ごとのインストーラーは src-tauri/tauri.{linux,windows,macos}.conf.json。
 
 ## 構成
 構成の正は hub.toml（この節は `wb agents sync` が生成。手で書き換えない）。
